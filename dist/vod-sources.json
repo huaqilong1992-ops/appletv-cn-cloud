@@ -1,39 +1,15 @@
 [
   {
-    "key": "155api-com-48ce51",
-    "id": "48ce51e9-c9e3-4dd1-884a-42501ea56dd9",
-    "title": "🔞155-资源",
-    "name": "🔞155-资源",
-    "api": "https://155api.com/api.php/provide/vod",
+    "key": "jszyapi-com-1e24f6",
+    "id": "1e24f697-4f64-46c1-8e6c-e8b9cf59a94a",
+    "title": "极速资源",
+    "name": "极速资源",
+    "api": "https://jszyapi.com/api.php/provide/vod",
     "format": "json",
     "top": true,
     "search": true,
-    "note": "实测可用 (179ms) · 直连去切片广告",
-    "latency_ms": 179
-  },
-  {
-    "key": "api-wujinapi-me-bfa23a",
-    "id": "bfa23ac8-1653-439d-89fb-7ba9c8436284",
-    "title": "无尽资源",
-    "name": "无尽资源",
-    "api": "https://api.wujinapi.me/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (229ms) · 直连去切片广告",
-    "latency_ms": 229
-  },
-  {
-    "key": "www-hongniuzy2-com-790172",
-    "id": "790172e0-95ca-47cc-8d9e-0d5eba6ac8e9",
-    "title": "红牛资源",
-    "name": "红牛资源",
-    "api": "https://www.hongniuzy2.com/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (246ms) · 直连去切片广告",
-    "latency_ms": 246
+    "note": "实测可用 (244ms) · 直连去切片广告",
+    "latency_ms": 244
   },
   {
     "key": "api-ukuapi88-com-e07039",
@@ -44,44 +20,32 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (247ms) · 直连去切片广告",
-    "latency_ms": 247
+    "note": "实测可用 (280ms) · 直连去切片广告",
+    "latency_ms": 280
   },
   {
-    "key": "jkunzyapi-com-d8eca0",
-    "id": "d8eca036-0284-45a3-866a-4f6276e19830",
-    "title": "🔞jkun资源",
-    "name": "🔞jkun资源",
-    "api": "https://jkunzyapi.com/api.php/provide/vod",
+    "key": "www-hongniuzy2-com-790172",
+    "id": "790172e0-95ca-47cc-8d9e-0d5eba6ac8e9",
+    "title": "红牛资源",
+    "name": "红牛资源",
+    "api": "https://www.hongniuzy2.com/api.php/provide/vod",
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (292ms) · 直连去切片广告",
-    "latency_ms": 292
+    "note": "实测可用 (305ms) · 直连去切片广告",
+    "latency_ms": 305
   },
   {
-    "key": "api-guangsuapi-com-fc4bc5",
-    "id": "fc4bc5d9-2b09-4f5a-883d-9f3aa1003e16",
-    "title": "光速资源",
-    "name": "光速资源",
-    "api": "https://api.guangsuapi.com/api.php/provide/vod",
+    "key": "api-wujinapi-me-bfa23a",
+    "id": "bfa23ac8-1653-439d-89fb-7ba9c8436284",
+    "title": "无尽资源",
+    "name": "无尽资源",
+    "api": "https://api.wujinapi.me/api.php/provide/vod",
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (312ms) · 直连去切片广告",
-    "latency_ms": 312
-  },
-  {
-    "key": "apiyutu-com-67b0d0",
-    "id": "67b0d078-e3f9-46b1-8f42-4fbbf8413918",
-    "title": "🔞玉兔资源",
-    "name": "🔞玉兔资源",
-    "api": "https://apiyutu.com/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (315ms) · 直连去切片广告",
-    "latency_ms": 315
+    "note": "实测可用 (319ms) · 直连去切片广告",
+    "latency_ms": 319
   },
   {
     "key": "jyzyapi-com-ffb127",
@@ -92,7 +56,43 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (337ms) · 直连去切片广告",
-    "latency_ms": 337
+    "note": "实测可用 (323ms) · 直连去切片广告",
+    "latency_ms": 323
+  },
+  {
+    "key": "api-guangsuapi-com-fc4bc5",
+    "id": "fc4bc5d9-2b09-4f5a-883d-9f3aa1003e16",
+    "title": "光速资源",
+    "name": "光速资源",
+    "api": "https://api.guangsuapi.com/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (367ms) · 直连去切片广告",
+    "latency_ms": 367
+  },
+  {
+    "key": "ikunzyapi-com-10ee90",
+    "id": "10ee9009-c31a-4a81-8d2a-6de8e0f7341f",
+    "title": "iKun资源",
+    "name": "iKun资源",
+    "api": "https://ikunzyapi.com/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (477ms) · 直连去切片广告",
+    "latency_ms": 477
+  },
+  {
+    "key": "api-xinlangapi-com-5c43dd",
+    "id": "5c43ddcf-d4d9-4a1d-8c0c-6f1ac7d9ab1b",
+    "title": "新浪资源",
+    "name": "新浪资源",
+    "api": "https://api.xinlangapi.com/xinlangapi.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (569ms) · 直连去切片广告",
+    "latency_ms": 569
   }
 ]
