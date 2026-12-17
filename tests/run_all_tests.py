@@ -283,12 +283,50 @@ var webHtml = buildWebPlayerHtml(origin, token);
 assert(webHtml.indexOf("<!DOCTYPE html>") === 0, "Web player must start with HTML5 doctype");
 assert(webHtml.indexOf(origin + "/t/" + token) !== -1, "Web player must embed path-token BASE");
 assert(webHtml.indexOf("/iptv/iplaytv.m3u") !== -1 && webHtml.indexOf("hls.min.js") !== -1, "Web player missing IPTV or hls.js fallback");
+assert(
+  webHtml.indexOf("最近热播剧") !== -1 &&
+  webHtml.indexOf("港澳台") !== -1 &&
+  webHtml.indexOf("日韩") !== -1 &&
+  webHtml.indexOf("欧美") !== -1 &&
+  webHtml.indexOf('referrerpolicy="no-referrer"') !== -1,
+  "Web player missing hot discover / region / year filter controls"
+);
 var scriptOpen = webHtml.indexOf("<script>");
 var scriptClose = webHtml.lastIndexOf("</" + "script>");
 assert(scriptOpen !== -1 && scriptClose > scriptOpen, "Missing inline script block in Web player");
 var inlineJs = webHtml.slice(scriptOpen + 8, scriptClose);
 // Validate browser JS parses cleanly with zero syntax errors
 new Function(inlineJs);
+
+// 8. Region normalization, year matching, MacCMS heat ranking & Douban parsing
+assert(normalizeRegionBucket("中国大陆", "国产剧") === "cn", "Expected cn region");
+assert(normalizeRegionBucket("中国香港", "港台剧") === "hk_tw", "Expected hk_tw region");
+assert(normalizeRegionBucket("韩国", "韩国剧") === "jp_kr", "Expected jp_kr region");
+assert(normalizeRegionBucket("美国", "欧美剧") === "west", "Expected west region");
+
+assert(matchesYearFilter("2026", "2026") === true, "Exact year 2026 should match");
+assert(matchesYearFilter("2025", "2026") === false, "2025 should not match 2026");
+assert(matchesYearFilter("2019", "earlier") === true, "2019 should match earlier");
+assert(matchesYearFilter("2023", "earlier") === false, "2023 should not match earlier");
+
+var rankedHot = rankHotMacCmsItems([
+  { vod_id: 1, vod_year: "2022", vod_hits: 99999, vod_douban_score: "9.0", vod_time: "2026-01-01 00:00:00" },
+  { vod_id: 2, vod_year: "2026", vod_hits: 200, vod_douban_score: "7.5", vod_time: "2026-12-16 00:00:00" },
+  { vod_id: 3, vod_year: "2026", vod_hits: 1500, vod_douban_score: "8.2", vod_time: "2026-12-15 00:00:00" }
+], "hot");
+assert(rankedHot[0].vod_id === 3 && rankedHot[1].vod_id === 2, "Hot rank must prioritize 2026 hits over old 2022 hits");
+
+var rankedRating = rankHotMacCmsItems(rankedHot, "rating");
+assert(rankedRating[0].vod_id === 1, "Rating rank must sort highest score first");
+
+var doubanParsed = parseDoubanHotItems({
+  subject_collection_items: [
+    { id: "101", title: "测试热剧", card_subtitle: "2026 / 中国大陆 / 古装", rating: { value: 8.6 }, pic: { normal: "https://img3.doubanio.com/a.jpg" }, episodes_info: "更新至12集" },
+    { id: "102", title: "测试美剧", card_subtitle: "2025 / 美国 / 剧情", rating: { value: 9.1 }, cover: { url: "https://img3.doubanio.com/b.jpg" } }
+  ]
+});
+assert(doubanParsed.length === 2 && doubanParsed[0].region === "cn" && doubanParsed[0].year === "2026" && doubanParsed[0].rating === "8.6", "Douban Rexxar item parsing failed");
+assert(doubanParsed[1].region === "west" && doubanParsed[1].year === "2025", "Douban second item region/year mismatch");
 
 "ALL WORKER JS TESTS PASSED";
 """

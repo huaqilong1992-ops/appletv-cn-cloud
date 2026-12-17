@@ -683,6 +683,61 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     color: var(--accent);
     font-weight: 600;
   }
+  .filter-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+  }
+  .filter-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .filter-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+  .mini-pill {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .mini-pill.active {
+    background: var(--accent);
+    color: #111318;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .rank-tag {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    background: rgba(11, 13, 18, 0.82);
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(229, 169, 59, 0.35);
+  }
+  .modal-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .section-head {
     display: flex;
     align-items: center;
@@ -996,9 +1051,43 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       <div class="history-strip" id="historyStrip"></div>
     </div>
 
-    <div class="pills" id="categoryPills"></div>
+    <div class="pills" id="discoverTabs">
+      <button class="pill active" data-kind="tv" type="button">最近热播剧</button>
+      <button class="pill" data-kind="movie" type="button">热门电影</button>
+      <button class="pill" data-kind="variety" type="button">热门综艺</button>
+      <button class="pill" data-kind="anime" type="button">热门动漫</button>
+      <button class="pill" data-kind="library" type="button">片源最新入库</button>
+    </div>
+
+    <div class="filter-panel" id="filterPanel">
+      <div class="filter-group" id="regionGroup">
+        <span class="filter-label">地区</span>
+        <button class="mini-pill active" data-region="all" type="button">全部地区</button>
+        <button class="mini-pill" data-region="cn" type="button">大陆</button>
+        <button class="mini-pill" data-region="hk_tw" type="button">港澳台</button>
+        <button class="mini-pill" data-region="jp_kr" type="button">日韩</button>
+        <button class="mini-pill" data-region="west" type="button">欧美</button>
+      </div>
+      <div class="filter-group" id="yearGroup">
+        <span class="filter-label">年份</span>
+        <button class="mini-pill active" data-year="all" type="button">全部年份</button>
+        <button class="mini-pill" data-year="2026" type="button">2026</button>
+        <button class="mini-pill" data-year="2025" type="button">2025</button>
+        <button class="mini-pill" data-year="2024" type="button">2024</button>
+        <button class="mini-pill" data-year="2023" type="button">2023</button>
+        <button class="mini-pill" data-year="earlier" type="button">2022及更早</button>
+      </div>
+      <div class="filter-group" id="sortGroup">
+        <span class="filter-label">排序</span>
+        <button class="mini-pill active" data-sort="hot" type="button">最近热播</button>
+        <button class="mini-pill" data-sort="latest" type="button">最新更新</button>
+        <button class="mini-pill" data-sort="rating" type="button">评分优先</button>
+      </div>
+    </div>
+
+    <div class="pills hidden" id="categoryPills"></div>
     <div class="grid" id="vodGrid"></div>
-    <div class="status-bar" id="vodStatus">正在加载片库...</div>
+    <div class="status-bar" id="vodStatus">正在加载最近热播剧...</div>
     <div class="pager hidden" id="vodPager">
       <button class="btn-ghost" id="prevPageBtn" type="button">上一页</button>
       <span id="pageLabel" style="font-size:13px;color:var(--muted);">第 1 页</span>
@@ -1026,7 +1115,10 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   <div class="modal-box">
     <div class="modal-head">
       <div class="modal-title" id="modalTitle">正在加载...</div>
-      <button class="btn-ghost" id="closeModalBtn" type="button">关闭 (Esc)</button>
+      <div class="modal-head-actions">
+        <select class="select-source" id="modalSourceSelect" title="切换当前剧集采集源" style="padding:5px 8px;font-size:12px;max-width:170px;"></select>
+        <button class="btn-ghost" id="closeModalBtn" type="button">关闭 (Esc)</button>
+      </div>
     </div>
     <div class="video-stage">
       <video id="videoEl" controls playsinline autoplay></video>
@@ -1054,7 +1146,12 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
   var state = {
     mode: "vod",
+    discoverKind: "tv",
+    region: "all",
+    year: "all",
+    sort: "hot",
     sourceKey: "auto",
+    sourceList: [{ key: "auto", title: "智能主力源（自动防断线）" }],
     tid: "",
     wd: "",
     pg: 1,
@@ -1065,6 +1162,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     hlsLoadPromise: null,
     currentStreamUrl: "",
     currentVodItem: null,
+    currentSearchTitle: "",
     currentEpisodes: [],
     currentEpisodeIdx: 0
   };
@@ -1077,6 +1175,46 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function clientRegionBucket(areaText, typeNameText) {
+    var combined = String(areaText || "") + " " + String(typeNameText || "");
+    if (/香港|台湾|港台|港澳台|中国香港|中国台湾|澳门/i.test(combined)) return "hk_tw";
+    if (/中国大陆|大陆|内地|国产|中国(?!香港|台湾|澳门)/i.test(combined)) return "cn";
+    if (/日本|韩国|日韩|朝鲜/i.test(combined)) return "jp_kr";
+    if (/美国|英国|欧美|法国|德国|加拿大|澳大利亚|西班牙|意大利|俄罗斯|欧洲|美洲/i.test(combined)) return "west";
+    return "other";
+  }
+
+  function clientMatchesYear(yearVal, yf) {
+    if (!yf || yf === "all") return true;
+    var m = /(19\d{2}|20\d{2})/.exec(String(yearVal || ""));
+    var ny = m ? Number(m[1]) : 0;
+    if (yf === "earlier") return ny > 0 && ny <= 2022;
+    return ny === Number(yf);
+  }
+
+  function clientRankMacCms(list, sortMode) {
+    var arr = (list || []).slice();
+    arr.sort(function (a, b) {
+      var ya = Number((/(19\d{2}|20\d{2})/.exec(String(a.vod_year || "")) || [0, 0])[1]);
+      var yb = Number((/(19\d{2}|20\d{2})/.exec(String(b.vod_year || "")) || [0, 0])[1]);
+      var ha = Number(a.vod_hits || 0);
+      var hb = Number(b.vod_hits || 0);
+      var ra = parseFloat(a.vod_douban_score || a.vod_score || 0) || 0;
+      var rb = parseFloat(b.vod_douban_score || b.vod_score || 0) || 0;
+      var ta = Date.parse(String(a.vod_time || "").replace(" ", "T")) || 0;
+      var tb = Date.parse(String(b.vod_time || "").replace(" ", "T")) || 0;
+      if (sortMode === "latest") return (tb - ta) || (hb - ha);
+      if (sortMode === "rating") return (rb - ra) || (yb - ya) || (hb - ha);
+      var rA = ya >= 2026 ? 2 : ya >= 2025 ? 1 : 0;
+      var rB = yb >= 2026 ? 2 : yb >= 2025 ? 1 : 0;
+      if (rB !== rA) return rB - rA;
+      if (hb !== ha) return hb - ha;
+      if (rb !== ra) return rb - ra;
+      return tb - ta;
+    });
+    return arr;
   }
 
   function loadHistory() {
@@ -1126,7 +1264,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       var div = document.createElement("div");
       div.className = "history-card";
       div.innerHTML =
-        '<img src="' + escapeHtml(entry.vod_pic) + '" alt="" loading="lazy" />' +
+        '<img referrerpolicy="no-referrer" src="' + escapeHtml(entry.vod_pic) + '" alt="" loading="lazy" />' +
         '<div class="history-meta">' +
           '<div class="history-title">' + escapeHtml(entry.vod_name) + '</div>' +
           '<div class="history-sub">续播：' + escapeHtml(entry.epName || "第1集") + '</div>' +
@@ -1179,8 +1317,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     };
   }
 
-  async function fetchVodApi(queryStr) {
-    var url = BASE + "/vod/" + encodeURIComponent(state.sourceKey) + "/api.php/provide/vod/?" + queryStr;
+  async function fetchVodApi(queryStr, overrideKey) {
+    var sk = overrideKey || state.sourceKey || "auto";
+    var url = BASE + "/vod/" + encodeURIComponent(sk) + "/api.php/provide/vod/?" + queryStr;
     var resp = await fetch(url);
     if (!resp.ok) throw new Error("HTTP " + resp.status);
     var text = await resp.text();
@@ -1190,22 +1329,32 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     return JSON.parse(text);
   }
 
+  function syncSourceSelects() {
+    [byId("sourceSelect"), byId("modalSourceSelect")].forEach(function (sel) {
+      if (!sel) return;
+      sel.innerHTML = "";
+      state.sourceList.forEach(function (s) {
+        var opt = document.createElement("option");
+        opt.value = s.key;
+        opt.textContent = s.title;
+        sel.appendChild(opt);
+      });
+      sel.value = state.sourceKey;
+    });
+  }
+
   async function initSources() {
     try {
       var resp = await fetch(BASE + "/syncnext/sources.json");
       if (!resp.ok) return;
       var arr = await resp.json();
-      var sel = byId("sourceSelect");
-      sel.innerHTML = "";
-      arr.forEach(function (src) {
+      state.sourceList = arr.map(function (src) {
         var key = "auto";
         var m = /\\/vod\\/([^/]+)\\/api\\.php/.exec(src.api || "");
         if (m) key = decodeURIComponent(m[1]);
-        var opt = document.createElement("option");
-        opt.value = key;
-        opt.textContent = src.title || src.name || key;
-        sel.appendChild(opt);
+        return { key: key, title: src.title || src.name || key };
       });
+      syncSourceSelects();
     } catch (e) {}
   }
 
@@ -1217,7 +1366,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       var allBtn = document.createElement("button");
       allBtn.type = "button";
       allBtn.className = "pill" + (state.tid === "" ? " active" : "");
-      allBtn.textContent = "全部更新";
+      allBtn.textContent = "全部入库";
       allBtn.addEventListener("click", function () {
         state.tid = "";
         state.wd = "";
@@ -1246,15 +1395,89 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     } catch (e) {}
   }
 
+  function renderVodCards(cards, isHotDiscover) {
+    var grid = byId("vodGrid");
+    grid.innerHTML = "";
+    cards.forEach(function (cardData) {
+      var title = cardData.title || cardData.vod_name || "";
+      var cover = cardData.cover || cardData.vod_pic || "";
+      var year = cardData.year || cardData.vod_year || "";
+      var regionLabel = cardData.regionLabel || "";
+      var typeName = cardData.type_name || "";
+      var rating = cardData.rating || "";
+      var remarks = cardData.remarks || cardData.vod_remarks || "";
+      var subText = [year, regionLabel || typeName].filter(Boolean).join(" · ") || "高清在线";
+
+      var card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML =
+        '<div class="poster-box">' +
+          '<img referrerpolicy="no-referrer" src="' + escapeHtml(cover) + '" alt="' + escapeHtml(title) + '" loading="lazy" />' +
+          (rating ? '<span class="rank-tag">豆瓣 ' + escapeHtml(rating) + '</span>' : "") +
+          (remarks ? '<span class="badge">' + escapeHtml(remarks) + '</span>' : "") +
+        '</div>' +
+        '<div class="card-body">' +
+          '<div class="card-title">' + escapeHtml(title) + '</div>' +
+          '<div class="card-sub">' + escapeHtml(subText) + '</div>' +
+        '</div>';
+      card.addEventListener("click", function () {
+        if (cardData.vod_play_url) {
+          openVodModal(cardData, 0);
+        } else if (isHotDiscover || cardData.fromDouban) {
+          openHotCardAndResolve(cardData);
+        } else {
+          openVodModal(cardData, 0);
+        }
+      });
+      grid.appendChild(card);
+    });
+  }
+
   async function loadVodGrid() {
     var grid = byId("vodGrid");
     var status = byId("vodStatus");
     var pager = byId("vodPager");
+    var catPills = byId("categoryPills");
     grid.innerHTML = "";
-    status.textContent = "正在加载片源...";
     pager.classList.add("hidden");
     renderHistory();
 
+    var useLibraryMode = Boolean(state.wd) || state.discoverKind === "library";
+    catPills.classList.toggle("hidden", state.discoverKind !== "library" || Boolean(state.wd));
+
+    if (!useLibraryMode) {
+      status.textContent = "正在加载最近热播榜...";
+      try {
+        var dUrl =
+          BASE +
+          "/discover/hot?kind=" + encodeURIComponent(state.discoverKind) +
+          "&region=" + encodeURIComponent(state.region) +
+          "&year=" + encodeURIComponent(state.year) +
+          "&sort=" + encodeURIComponent(state.sort) +
+          "&pg=" + encodeURIComponent(state.pg);
+        var resp = await fetch(dUrl);
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        var data = await resp.json();
+        var items = data.items || [];
+        state.pageCount = Math.max(1, Number(data.pageCount || 1));
+
+        if (!items.length) {
+          status.textContent = "当前地区/年份筛选下暂无热播结果，可点「全部年份」或切「片源最新入库」查看。";
+          return;
+        }
+        status.textContent = "";
+        renderVodCards(items, true);
+        byId("pageLabel").textContent = "第 " + state.pg + " / " + state.pageCount + " 页";
+        byId("prevPageBtn").disabled = state.pg <= 1;
+        byId("nextPageBtn").disabled = state.pg >= state.pageCount;
+        pager.classList.remove("hidden");
+      } catch (err) {
+        status.textContent = "热播榜加载失败（" + err.message + "），请切换「片源最新入库」。";
+      }
+      return;
+    }
+
+    status.textContent = state.wd ? "正在全库搜索「" + state.wd + "」..." : "正在加载片源列表...";
     try {
       var q = "ac=detail&pg=" + encodeURIComponent(state.pg);
       if (state.wd) {
@@ -1262,40 +1485,96 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       } else if (state.tid) {
         q += "&t=" + encodeURIComponent(state.tid);
       }
-      var data = await fetchVodApi(q);
-      var list = data.list || [];
-      state.pageCount = Math.max(1, Number(data.pagecount || 1));
+      var rawData = await fetchVodApi(q);
+      var rawList = rawData.list || [];
+      state.pageCount = Math.max(1, Number(rawData.pagecount || 1));
 
-      if (!list.length) {
-        status.textContent = state.wd ? "未找到相关片源，可尝试右上角切换备用线路" : "该分类暂无数据";
+      var filtered = rawList.filter(function (it) {
+        if (state.region !== "all" && clientRegionBucket(it.vod_area, it.type_name) !== state.region) return false;
+        if (!clientMatchesYear(it.vod_year, state.year)) return false;
+        return true;
+      });
+      filtered = clientRankMacCms(filtered, state.sort);
+
+      if (!filtered.length) {
+        status.textContent = state.wd
+          ? "当前筛选条件下未匹配到「" + state.wd + "」，可尝试重置地区/年份或在右上角换源。"
+          : "本页无符合当前地区/年份筛选的片源，可翻下一页或放宽年份条件。";
+        if (state.pg < state.pageCount) {
+          byId("pageLabel").textContent = "第 " + state.pg + " / " + state.pageCount + " 页";
+          byId("prevPageBtn").disabled = state.pg <= 1;
+          byId("nextPageBtn").disabled = false;
+          pager.classList.remove("hidden");
+        }
         return;
       }
-      status.textContent = "";
-      list.forEach(function (item) {
-        var card = document.createElement("div");
-        card.className = "card";
-        card.innerHTML =
-          '<div class="poster-box">' +
-            '<img src="' + escapeHtml(item.vod_pic || "") + '" alt="' + escapeHtml(item.vod_name) + '" loading="lazy" />' +
-            (item.vod_remarks ? '<span class="badge">' + escapeHtml(item.vod_remarks) + '</span>' : "") +
-          '</div>' +
-          '<div class="card-body">' +
-            '<div class="card-title">' + escapeHtml(item.vod_name) + '</div>' +
-            '<div class="card-sub">' + escapeHtml([item.vod_year, item.type_name].filter(Boolean).join(" · ") || "高清在线") + '</div>' +
-          '</div>';
-        card.addEventListener("click", function () {
-          openVodModal(item, 0);
-        });
-        grid.appendChild(card);
-      });
 
+      status.textContent = "";
+      renderVodCards(filtered, false);
       byId("pageLabel").textContent = "第 " + state.pg + " / " + state.pageCount + " 页";
       byId("prevPageBtn").disabled = state.pg <= 1;
       byId("nextPageBtn").disabled = state.pg >= state.pageCount;
       pager.classList.remove("hidden");
-    } catch (err) {
-      status.textContent = "加载失败（" + err.message + "），可在右上角切换备用片源线路。";
+    } catch (err2) {
+      status.textContent = "加载失败（" + err2.message + "），可在右上角切换备用片源线路。";
     }
+  }
+
+  function pickBestVodMatch(items, title, year) {
+    if (!items || !items.length) return null;
+    var target = String(title || "").replace(/[\s：:·\-]/g, "").toLowerCase();
+    var scored = items.map(function (it) {
+      var cand = String(it.vod_name || "").replace(/[\s：:·\-]/g, "").toLowerCase();
+      var score = 0;
+      if (cand === target) score += 100;
+      else if (cand.indexOf(target) === 0) score += 60;
+      else if (cand.indexOf(target) !== -1) score += 30;
+      if (year && String(it.vod_year || "") === String(year)) score += 20;
+      if (extractEpisodes(it).length > 0) score += 15;
+      return { it: it, score: score };
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored[0].it;
+  }
+
+  async function resolveAndPlayTitle(title, year, preferredKey, fallbackCover) {
+    state.currentSearchTitle = title;
+    byId("modalTitle").textContent = title + "（正在匹配可播片源...）";
+    byId("episodeHeader").textContent = "正在检索可用集数...";
+    byId("episodeGrid").innerHTML = "";
+    byId("vodDesc").textContent = "";
+    byId("playerModal").classList.add("open");
+    resetPlayerHelper(false, "正在从健康片源中自动匹配播放地址...");
+
+    var keysToTry = [];
+    if (preferredKey) keysToTry.push(preferredKey);
+    state.sourceList.forEach(function (s) {
+      if (keysToTry.indexOf(s.key) === -1 && keysToTry.length < 4) {
+        keysToTry.push(s.key);
+      }
+    });
+
+    for (var i = 0; i < keysToTry.length; i++) {
+      var k = keysToTry[i];
+      try {
+        var data = await fetchVodApi("ac=detail&wd=" + encodeURIComponent(title), k);
+        var best = pickBestVodMatch(data.list || [], title, year);
+        if (best && extractEpisodes(best).length > 0) {
+          if (fallbackCover && !best.vod_pic) best.vod_pic = fallbackCover;
+          if (byId("modalSourceSelect")) byId("modalSourceSelect").value = k;
+          openVodModal(best, 0);
+          return;
+        }
+      } catch (e) {}
+    }
+
+    byId("modalTitle").textContent = title + "（暂未搜到片源）";
+    byId("episodeHeader").textContent = "未找到可播集数";
+    resetPlayerHelper(true, "当前默认源暂无该片（可能尚未入库），可尝试顶部「换源播放」切换其他线路。");
+  }
+
+  function openHotCardAndResolve(cardData) {
+    resolveAndPlayTitle(cardData.title, cardData.year, state.sourceKey, cardData.cover);
   }
 
   function extractEpisodes(item) {
@@ -1425,6 +1704,10 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
   function openVodModal(item, startIdx) {
     state.currentVodItem = item;
+    state.currentSearchTitle = item.vod_name || "";
+    if (byId("modalSourceSelect")) {
+      byId("modalSourceSelect").style.display = "";
+    }
     state.currentEpisodes = extractEpisodes(item);
     byId("episodeHeader").textContent = "选集（共 " + state.currentEpisodes.length + " 集）";
     var rawDesc = String(item.vod_content || item.vod_blurb || "").replace(/<[^>]+>/g, " ").trim();
@@ -1548,6 +1831,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
           playBtn.textContent = "播放线路 " + (idx + 1);
           playBtn.addEventListener("click", function () {
             state.currentVodItem = null;
+            state.currentSearchTitle = "";
+            if (byId("modalSourceSelect")) byId("modalSourceSelect").style.display = "none";
             state.currentEpisodes = [{ name: ch.title + "（线路 " + (idx + 1) + "）", url: u }];
             state.currentEpisodeIdx = 0;
             byId("episodeHeader").textContent = "备用线路";
@@ -1585,12 +1870,52 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   byId("tabVod").addEventListener("click", function () { switchTab("vod"); });
   byId("tabLive").addEventListener("click", function () { switchTab("live"); });
 
+  function bindPillGroup(containerId, attrName, stateKey, onChange) {
+    var box = byId(containerId);
+    if (!box) return;
+    box.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[" + attrName + "]");
+      if (!btn) return;
+      var val = btn.getAttribute(attrName);
+      var all = box.querySelectorAll("button[" + attrName + "]");
+      for (var i = 0; i < all.length; i++) {
+        all[i].classList.toggle("active", all[i] === btn);
+      }
+      state[stateKey] = val;
+      state.pg = 1;
+      if (onChange) onChange(val);
+      loadVodGrid();
+    });
+  }
+
+  bindPillGroup("discoverTabs", "data-kind", "discoverKind", function (kind) {
+    state.wd = "";
+    byId("searchInput").value = "";
+    if (kind === "library") loadCategories();
+  });
+  bindPillGroup("regionGroup", "data-region", "region");
+  bindPillGroup("yearGroup", "data-year", "year");
+  bindPillGroup("sortGroup", "data-sort", "sort");
+
   byId("sourceSelect").addEventListener("change", function (e) {
     state.sourceKey = e.target.value || "auto";
     state.tid = "";
     state.pg = 1;
-    loadCategories();
+    syncSourceSelects();
+    if (state.discoverKind === "library") loadCategories();
     loadVodGrid();
+  });
+
+  byId("modalSourceSelect").addEventListener("change", function (e) {
+    var newKey = e.target.value || "auto";
+    if (state.currentSearchTitle) {
+      resolveAndPlayTitle(
+        state.currentSearchTitle,
+        state.currentVodItem && state.currentVodItem.vod_year,
+        newKey,
+        state.currentVodItem && state.currentVodItem.vod_pic
+      );
+    }
   });
 
   function triggerSearch() {
@@ -1654,8 +1979,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     copyWithFeedback(this, BASE + "/iptv/iplaytv.m3u");
   });
 
+  syncSourceSelects();
   initSources();
-  loadCategories();
   loadVodGrid();
 })();
 </script>
@@ -2167,6 +2492,348 @@ async function queryUpstreamVod(source, upstreamParams, wantsXml) {
 }
 
 // ---------------------------------------------------------------------------
+// Hot Discovery, Region Normalization & Year/Heat Filtering (/discover/hot)
+// ---------------------------------------------------------------------------
+
+const DOUBAN_HOT_CACHE_TTL_MS = 30 * 60 * 1000;
+const hotDiscoverCache = new Map();
+const REGION_LABELS = {
+  cn: "大陆",
+  hk_tw: "港澳台",
+  jp_kr: "日韩",
+  west: "欧美",
+  other: "其他",
+};
+const DISCOVER_NOISE_TYPE_RE = /体育|足球|NBA|CBA|LPL|WCBA|德甲|英超|西甲|意甲|法甲|篮球|明星|短片|解说|预告/i;
+
+/**
+ * Maps upstream area/category strings into one of:
+ * `"cn"`, `"hk_tw"`, `"jp_kr"`, `"west"`, `"other"`.
+ */
+export function normalizeRegionBucket(areaText = "", typeNameText = "") {
+  const combined = `${areaText || ""} ${typeNameText || ""}`;
+  if (/香港|台湾|港台|港澳台|中国香港|中国台湾|澳门/i.test(combined)) {
+    return "hk_tw";
+  }
+  if (/中国大陆|大陆|内地|国产|中国(?!香港|台湾|澳门)/i.test(combined)) {
+    return "cn";
+  }
+  if (/日本|韩国|日韩|朝鲜/i.test(combined)) {
+    return "jp_kr";
+  }
+  if (/美国|英国|欧美|法国|德国|加拿大|澳大利亚|西班牙|意大利|俄罗斯|荷兰|瑞典|挪威|丹麦|爱尔兰|欧洲|美洲|巴西|墨西哥/i.test(combined)) {
+    return "west";
+  }
+  return "other";
+}
+
+export function matchesYearFilter(yearValue, yearFilter = "all") {
+  const yf = String(yearFilter || "all").trim().toLowerCase();
+  if (!yf || yf === "all") return true;
+  const m = /(19\d{2}|20\d{2})/.exec(String(yearValue || ""));
+  const numYear = m ? Number(m[1]) : 0;
+  if (yf === "earlier") {
+    return numYear > 0 && numYear <= 2022;
+  }
+  const target = Number(yf);
+  if (!target) return true;
+  return numYear === target;
+}
+
+function toTimestampMs(timeStr) {
+  if (!timeStr) return 0;
+  const normalized = String(timeStr).trim().replace(" ", "T");
+  const ms = Date.parse(normalized);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function extractRatingNum(item) {
+  const d = parseFloat(item && (item.vod_douban_score || item.rating || item.vod_score || 0));
+  return Number.isNaN(d) ? 0 : d;
+}
+
+/**
+ * Ranks MacCMS items by `"hot"` (recent-year boost + hits + score + recency),
+ * `"latest"` (update time), or `"rating"` (score + hits).
+ */
+export function rankHotMacCmsItems(items, sortMode = "hot") {
+  const arr = Array.isArray(items) ? items.slice() : [];
+  const mode = String(sortMode || "hot").toLowerCase();
+
+  arr.sort((a, b) => {
+    const ya = Number((/(19\d{2}|20\d{2})/.exec(String(a.vod_year || a.year || "")) || [0, 0])[1]);
+    const yb = Number((/(19\d{2}|20\d{2})/.exec(String(b.vod_year || b.year || "")) || [0, 0])[1]);
+    const ha = Number(a.vod_hits || 0);
+    const hb = Number(b.vod_hits || 0);
+    const ra = extractRatingNum(a);
+    const rb = extractRatingNum(b);
+    const ta = toTimestampMs(a.vod_time);
+    const tb = toTimestampMs(b.vod_time);
+
+    if (mode === "latest") {
+      if (tb !== ta) return tb - ta;
+      return hb - ha;
+    }
+    if (mode === "rating") {
+      if (rb !== ra) return rb - ra;
+      if (yb !== ya) return yb - ya;
+      return hb - ha;
+    }
+
+    // Default "hot": prioritize recent airing years (2025/2026) combined with hits & score
+    const recentA = ya >= 2026 ? 2 : ya >= 2025 ? 1 : 0;
+    const recentB = yb >= 2026 ? 2 : yb >= 2025 ? 1 : 0;
+    if (recentB !== recentA) return recentB - recentA;
+    if (hb !== ha) return hb - ha;
+    if (rb !== ra) return rb - ra;
+    if (yb !== ya) return yb - ya;
+    return tb - ta;
+  });
+
+  return arr;
+}
+
+/**
+ * Normalizes Douban Rexxar (`subject_collection_items`) or `search_subjects`
+ * (`subjects`) JSON payloads into unified Web Cinema card objects.
+ */
+export function parseDoubanHotItems(payload, defaultRegionBucket = "other") {
+  const obj = typeof payload === "string" ? JSON.parse(payload) : payload || {};
+  const list = [];
+
+  if (Array.isArray(obj.subject_collection_items)) {
+    for (let i = 0; i < obj.subject_collection_items.length; i++) {
+      const it = obj.subject_collection_items[i];
+      if (!it || !it.title) continue;
+      const subtitle = String(it.card_subtitle || "").trim();
+      const yearMatch = /(19\d{2}|20\d{2})/.exec(subtitle);
+      const year = it.year ? String(it.year) : yearMatch ? yearMatch[1] : "";
+      const detected = normalizeRegionBucket(subtitle, "");
+      const region = detected !== "other" ? detected : defaultRegionBucket;
+      const rawRating = it.rating && it.rating.value ? Number(it.rating.value) : 0;
+      const rating = rawRating > 0 ? rawRating.toFixed(1) : "";
+      const cover =
+        (it.pic && (it.pic.normal || it.pic.large)) ||
+        (it.cover && it.cover.url) ||
+        "";
+
+      list.push({
+        id: String(it.id || `${i}`),
+        title: String(it.title).trim(),
+        cover,
+        year,
+        region,
+        regionLabel: REGION_LABELS[region] || "其他",
+        rating,
+        subtitle,
+        remarks: it.episodes_info ? String(it.episodes_info).trim() : "",
+        fromDouban: true,
+        hotRank: i,
+      });
+    }
+  } else if (Array.isArray(obj.subjects)) {
+    for (let i = 0; i < obj.subjects.length; i++) {
+      const it = obj.subjects[i];
+      if (!it || !it.title) continue;
+      const region = defaultRegionBucket;
+      const rating = it.rate ? String(it.rate).trim() : "";
+      list.push({
+        id: String(it.id || `${i}`),
+        title: String(it.title).trim(),
+        cover: String(it.cover || ""),
+        year: "",
+        region,
+        regionLabel: REGION_LABELS[region] || "其他",
+        rating,
+        subtitle: it.episodes_info ? String(it.episodes_info).trim() : "",
+        remarks: it.episodes_info ? String(it.episodes_info).trim() : "",
+        fromDouban: true,
+        hotRank: i,
+      });
+    }
+  }
+
+  return list;
+}
+
+function getDoubanSpecs(kind, region) {
+  if (kind === "movie") {
+    if (region === "cn") {
+      return [{ url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E5%8D%8E%E8%AF%AD&sort=recommend&page_limit=50&page_start=0", defRegion: "cn" }];
+    }
+    if (region === "hk_tw") {
+      return [{ url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E5%8D%8E%E8%AF%AD&sort=recommend&page_limit=50&page_start=0", defRegion: "other" }];
+    }
+    if (region === "jp_kr") {
+      return [
+        { url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E9%9F%A9%E5%9B%BD&sort=recommend&page_limit=30&page_start=0", defRegion: "jp_kr" },
+        { url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E6%97%A5%E6%9C%AC&sort=recommend&page_limit=30&page_start=0", defRegion: "jp_kr" },
+      ];
+    }
+    if (region === "west") {
+      return [{ url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E6%AC%A7%E7%BE%8E&sort=recommend&page_limit=50&page_start=0", defRegion: "west" }];
+    }
+    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/movie_hot_gaia/items?start=0&count=50", defRegion: "other" }];
+  }
+
+  if (kind === "variety") {
+    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_variety_show/items?start=0&count=50", defRegion: "other" }];
+  }
+
+  if (kind === "anime") {
+    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_animation/items?start=0&count=50", defRegion: "other" }];
+  }
+
+  // Default kind === "tv"
+  if (region === "cn") {
+    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_domestic/items?start=0&count=50", defRegion: "cn" }];
+  }
+  if (region === "hk_tw") {
+    return [
+      { url: "https://movie.douban.com/j/search_subjects?type=tv&tag=%E6%B8%AF%E5%89%A7&sort=recommend&page_limit=30&page_start=0", defRegion: "hk_tw" },
+      { url: "https://movie.douban.com/j/search_subjects?type=tv&tag=%E5%8F%B0%E5%89%A7&sort=recommend&page_limit=30&page_start=0", defRegion: "hk_tw" },
+    ];
+  }
+  if (region === "jp_kr") {
+    return [
+      { url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_korean/items?start=0&count=30", defRegion: "jp_kr" },
+      { url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_japanese/items?start=0&count=30", defRegion: "jp_kr" },
+    ];
+  }
+  if (region === "west") {
+    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_american/items?start=0&count=50", defRegion: "west" }];
+  }
+  return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_hot/items?start=0&count=50", defRegion: "other" }];
+}
+
+async function fetchDoubanHotPool(kind, region) {
+  const cacheKey = `${kind}:${region}`;
+  const now = Date.now();
+  const hit = hotDiscoverCache.get(cacheKey);
+  if (hit && now < hit.expiresAt) {
+    return hit.items;
+  }
+
+  const specs = getDoubanSpecs(kind, region);
+  const merged = [];
+  const seenTitles = new Set();
+
+  for (let i = 0; i < specs.length; i++) {
+    const spec = specs[i];
+    const resp = await fetchWithTimeout(
+      spec.url,
+      {
+        redirect: "follow",
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+          Referer: spec.url.indexOf("m.douban.com") !== -1 ? "https://m.douban.com/tv/" : "https://movie.douban.com/tv/",
+          Accept: "application/json, text/plain, */*",
+        },
+      },
+      5000
+    );
+    if (!resp.ok) continue;
+    const data = await resp.json();
+    const parsed = parseDoubanHotItems(data, spec.defRegion);
+    for (let j = 0; j < parsed.length; j++) {
+      const item = parsed[j];
+      const normTitle = item.title.toLowerCase();
+      if (seenTitles.has(normTitle)) continue;
+      seenTitles.add(normTitle);
+      item.hotRank = merged.length;
+      merged.push(item);
+    }
+  }
+
+  if (merged.length > 0) {
+    hotDiscoverCache.set(cacheKey, { expiresAt: now + DOUBAN_HOT_CACHE_TTL_MS, items: merged });
+  }
+  return merged;
+}
+
+function matchMacCmsClassForDiscover(typeName, kind, region) {
+  const t = String(typeName || "");
+  if (!t || DISCOVER_NOISE_TYPE_RE.test(t)) return false;
+
+  if (kind === "movie") {
+    return /电影|动作|喜剧|爱情|科幻|恐怖|剧情|战争|惊悚|家庭|古装|历史|悬疑|犯罪|灾难|记录片|纪录片|动画片/.test(t);
+  }
+  if (kind === "variety") {
+    if (!/综艺/.test(t)) return false;
+  } else if (kind === "anime") {
+    if (!/动漫|动画/.test(t)) return false;
+  } else {
+    // tv
+    if (!/剧|连续剧/.test(t)) return false;
+  }
+
+  if (region === "cn") return !/香港|台湾|港台|日本|韩国|日韩|欧美|海外|泰国/.test(t);
+  if (region === "hk_tw") return /香港|台湾|港台|连续剧/.test(t);
+  if (region === "jp_kr") return /日|韩|连续剧/.test(t);
+  if (region === "west") return /欧美|海外|连续剧/.test(t);
+  return true;
+}
+
+async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, region, year, sort, pg) {
+  const blockedRegex = buildBlockedRegex(env);
+  const adFilterEnabled = String(env.ENABLE_AD_FILTER || "true").toLowerCase() !== "false";
+  const candidate = sources[0];
+  if (!candidate) return [];
+
+  let targetTypeIds = [];
+  const listRes = await queryUpstreamVod(candidate, ["ac=list", "pg=1"], false);
+  if (listRes.ok && listRes.kind === "json" && Array.isArray(listRes.data.class)) {
+    const filteredList = filterMacCmsJson(listRes.data, workerOrigin, token, {
+      enableAdFilter: false,
+      blockedRegex,
+    });
+    targetTypeIds = (filteredList.class || [])
+      .filter((c) => matchMacCmsClassForDiscover(c.type_name, kind, region))
+      .map((c) => String(c.type_id));
+  }
+
+  const collected = [];
+  const seenNames = new Set();
+  const typeParam = targetTypeIds.length === 1 ? [`t=${encodeURIComponent(targetTypeIds[0])}`] : [];
+  const startPg = Math.max(1, (pg - 1) * 2 + 1);
+
+  for (let p = startPg; p < startPg + 3; p++) {
+    const res = await queryUpstreamVod(candidate, ["ac=detail", `pg=${p}`].concat(typeParam), false);
+    if (!res.ok || res.kind !== "json") break;
+    const cleaned = filterMacCmsJson(res.data, workerOrigin, token, {
+      enableAdFilter: adFilterEnabled,
+      blockedRegex,
+    });
+    for (const item of cleaned.list || []) {
+      if (DISCOVER_NOISE_TYPE_RE.test(item.type_name || "")) continue;
+      if (!matchMacCmsClassForDiscover(item.type_name, kind, "all")) continue;
+      const itemRegion = normalizeRegionBucket(item.vod_area, item.type_name);
+      if (region !== "all" && itemRegion !== region) continue;
+      if (!matchesYearFilter(item.vod_year, year)) continue;
+      const key = String(item.vod_name || "").trim().toLowerCase();
+      if (!key || seenNames.has(key)) continue;
+      seenNames.add(key);
+      collected.push(
+        Object.assign({}, item, {
+          id: String(item.vod_id),
+          title: item.vod_name,
+          cover: item.vod_pic || "",
+          year: item.vod_year || "",
+          region: itemRegion,
+          regionLabel: REGION_LABELS[itemRegion] || "其他",
+          rating: extractRatingNum(item) > 0 ? extractRatingNum(item).toFixed(1) : "",
+          remarks: item.vod_remarks || "",
+          fromDouban: false,
+        })
+      );
+    }
+  }
+
+  return rankHotMacCmsItems(collected, sort);
+}
+
+// ---------------------------------------------------------------------------
 // HTTP Response & Cloudflare Worker Entrypoint
 // ---------------------------------------------------------------------------
 
@@ -2235,6 +2902,7 @@ export default {
         endpoints: [
           "/health",
           "/web",
+          "/discover/hot",
           "/syncnext/sources.json",
           "/forward/widgets.fwd",
           "/forward/vod-widget.js",
@@ -2251,6 +2919,82 @@ export default {
     }
 
     const activeToken = expectedToken ? providedToken : "";
+
+    if (routePath === "/discover/hot") {
+      const kind = ["tv", "movie", "variety", "anime"].includes(query.kind) ? query.kind : "tv";
+      const region = ["all", "cn", "hk_tw", "jp_kr", "west"].includes(query.region) ? query.region : "all";
+      const year = query.year || "all";
+      const sort = ["hot", "latest", "rating"].includes(query.sort) ? query.sort : "hot";
+      const pg = Math.max(1, Number(query.pg || 1));
+      const pageSize = 20;
+
+      try {
+        const doubanPool = await fetchDoubanHotPool(kind, region);
+        let filtered = doubanPool.filter((it) => {
+          if (region !== "all" && it.region !== region) return false;
+          if (!matchesYearFilter(it.year, year)) return false;
+          return true;
+        });
+
+        if (filtered.length > 0) {
+          if (sort === "rating") {
+            filtered = filtered.slice().sort((a, b) => (Number(b.rating || 0) - Number(a.rating || 0)) || (a.hotRank - b.hotRank));
+          } else if (sort === "latest") {
+            filtered = filtered.slice().sort((a, b) => (Number(b.year || 0) - Number(a.year || 0)) || (a.hotRank - b.hotRank));
+          }
+          const startIdx = (pg - 1) * pageSize;
+          const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+          return jsonResponse(
+            {
+              source: "douban",
+              kind,
+              region,
+              year,
+              sort,
+              page: pg,
+              pageCount: Math.max(1, Math.ceil(filtered.length / pageSize)),
+              total: filtered.length,
+              items: pageItems,
+            },
+            200,
+            { "Cache-Control": "public, max-age=300" }
+          );
+        }
+      } catch (_err) {
+        // Fall through to MacCMS heat-ranked discovery
+      }
+
+      try {
+        const fallbackItems = await fetchMacCmsHotFallback(
+          sources,
+          workerOrigin,
+          activeToken,
+          env,
+          kind,
+          region,
+          year,
+          sort,
+          pg
+        );
+        return jsonResponse(
+          {
+            source: "maccms-hot",
+            kind,
+            region,
+            year,
+            sort,
+            page: pg,
+            pageCount: fallbackItems.length >= pageSize ? pg + 1 : pg,
+            total: fallbackItems.length,
+            items: fallbackItems.slice(0, pageSize),
+          },
+          200,
+          { "Cache-Control": "public, max-age=180" }
+        );
+      } catch (err) {
+        return jsonResponse({ error: `Discover failed: ${err.message}` }, 502);
+      }
+    }
 
     if (routePath === "/web" || routePath === "/web/") {
       return textResponse(
