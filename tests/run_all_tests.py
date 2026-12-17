@@ -295,20 +295,29 @@ assert(webHtml.indexOf("<!DOCTYPE html>") === 0, "Web player must start with HTM
 assert(webHtml.indexOf(origin + "/t/" + token) !== -1, "Web player must embed path-token BASE");
 assert(webHtml.indexOf("/iptv/iplaytv.m3u") !== -1 && webHtml.indexOf("hls.min.js") !== -1, "Web player missing IPTV or hls.js fallback");
 assert(
-  webHtml.indexOf("最近热播剧") !== -1 &&
+  webHtml.indexOf("首页") !== -1 &&
+  webHtml.indexOf("剧集") !== -1 &&
+  webHtml.indexOf("海外平台") !== -1 &&
   webHtml.indexOf("全部片源") !== -1 &&
   webHtml.indexOf("儿童动画") !== -1 &&
-  webHtml.indexOf("奈飞 / 迪士尼 / 海外") !== -1 &&
   webHtml.indexOf("英文儿歌与拼读") !== -1 &&
   webHtml.indexOf("Disney+ 迪士尼") !== -1 &&
+  webHtml.indexOf("heroBillboard") !== -1 &&
+  webHtml.indexOf("homeRows") !== -1 &&
+  webHtml.indexOf("browseView") !== -1 &&
+  webHtml.indexOf("regionSelect") !== -1 &&
+  webHtml.indexOf("yearSelect") !== -1 &&
+  webHtml.indexOf("sortSelect") !== -1 &&
+  webHtml.indexOf("catSelect") !== -1 &&
   webHtml.indexOf("versionGrid") !== -1 &&
+  webHtml.indexOf("#e50914") !== -1 &&
   webHtml.indexOf("港澳台") !== -1 &&
   webHtml.indexOf("日韩") !== -1 &&
   webHtml.indexOf("欧美") !== -1 &&
   webHtml.indexOf('referrerpolicy="no-referrer"') !== -1 &&
   webHtml.indexOf("apple-mobile-web-app-capable") !== -1 &&
   webHtml.indexOf("white-space: nowrap") !== -1,
-  "Web player missing library / kids / streaming / version switcher / mobile PWA controls"
+  "Web player missing Netflix UI / library / kids / streaming / version switcher / mobile PWA controls"
 );
 var scriptOpen = webHtml.indexOf("<script>");
 var scriptClose = webHtml.lastIndexOf("</" + "script>");
@@ -358,6 +367,21 @@ assert(rankedHot[0].vod_id === 3 && rankedHot[1].vod_id === 2, "Hot rank must pr
 var rankedRating = rankHotMacCmsItems(rankedHot, "rating");
 assert(rankedRating[0].vod_id === 1, "Rating rank must sort highest score first");
 
+var rankedYearDesc = rankHotMacCmsItems([
+  { vod_id: 10, vod_year: "2021", vod_hits: 99999, vod_douban_score: "9.2", vod_time: "2026-01-01 00:00:00" },
+  { vod_id: 11, vod_year: "2026", vod_hits: 100, vod_douban_score: "7.1", vod_time: "2026-10-01 00:00:00" }
+], "year_desc");
+assert(rankedYearDesc[0].vod_id === 11, "Year desc rank must sort newest year first");
+
+var doubanSearchUrl = buildDoubanNewSearchUrl("电视剧", "韩国", "2024", "rating", "T");
+assert(
+  doubanSearchUrl.indexOf("sort=S") !== -1 &&
+  (doubanSearchUrl.indexOf("year_range=2024,2024") !== -1 || doubanSearchUrl.indexOf("year_range=2024%2C2024") !== -1) &&
+  doubanSearchUrl.indexOf(encodeURIComponent("电视剧")) !== -1 &&
+  doubanSearchUrl.indexOf(encodeURIComponent("韩国")) !== -1,
+  "Douban new_search_subjects URL must include sort=S, year_range=2024,2024, encoded tags and countries"
+);
+
 var doubanParsed = parseDoubanHotItems({
   subject_collection_items: [
     { id: "101", title: "测试热剧", card_subtitle: "2026 / 中国大陆 / 古装", rating: { value: 8.6 }, pic: { normal: "https://img3.doubanio.com/a.jpg" }, episodes_info: "更新至12集" },
@@ -371,11 +395,12 @@ var doubanNewSearch = parseDoubanHotItems({
   data: [
     { id: "26817136", title: "疯狂动物城2", rate: "8.3", cover: "https://img3.doubanio.com/z2.jpg", directors: ["杰拉德"], casts: ["金妮弗", "杰森"] }
   ]
-}, "west");
+}, "west", "2025");
 assert(
   doubanNewSearch.length === 1 &&
   doubanNewSearch[0].title === "疯狂动物城2" &&
   doubanNewSearch[0].region === "west" &&
+  doubanNewSearch[0].year === "2025" &&
   doubanNewSearch[0].rating === "8.3" &&
   doubanNewSearch[0].subtitle.indexOf("杰拉德") !== -1,
   "Douban new_search_subjects data array parsing failed"

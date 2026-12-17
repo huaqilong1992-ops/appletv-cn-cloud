@@ -534,20 +534,21 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="客厅影院" />
-<meta name="theme-color" content="#0b0d12" />
+<meta name="theme-color" content="#141414" />
 <title>客厅影院 · 网页免装版</title>
 <style>
   :root {
-    --bg: #0b0d12;
-    --surface: #141821;
-    --surface-2: #1c222f;
-    --border: rgba(255, 255, 255, 0.08);
-    --text: #f3f4f6;
-    --muted: #9ca3af;
-    --accent: #e5a93b;
-    --accent-dim: rgba(229, 169, 59, 0.16);
-    --danger: #ef4444;
-    --radius: 12px;
+    --bg: #141414;
+    --surface: #181818;
+    --surface-2: #242424;
+    --surface-3: #2f2f2f;
+    --border: rgba(255, 255, 255, 0.14);
+    --text: #ffffff;
+    --muted: #b3b3b3;
+    --dim: #808080;
+    --nf-red: #e50914;
+    --nf-red-hover: #f40612;
+    --match-green: #46d369;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -555,101 +556,234 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     padding: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
   button, input, select {
     font-family: inherit;
     color: inherit;
   }
-  .topbar {
-    position: sticky;
+  a { color: inherit; text-decoration: none; }
+
+  .nf-nav {
+    position: fixed;
     top: 0;
-    z-index: 40;
+    left: 0;
+    right: 0;
+    z-index: 60;
     padding-top: env(safe-area-inset-top);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    background: rgba(11, 13, 18, 0.86);
-    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 10%, rgba(0, 0, 0, 0));
+    transition: background-color 0.28s ease, border-color 0.28s ease;
+    border-bottom: 1px solid transparent;
   }
-  .topbar-inner {
-    max-width: 1360px;
+  .nf-nav.scrolled {
+    background: rgba(20, 20, 20, 0.96);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+  .nf-nav-inner {
+    max-width: 1480px;
     margin: 0 auto;
-    padding: 12px 20px;
+    padding: 0 4%;
+    min-height: 64px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    justify-content: space-between;
+    gap: 16px;
   }
-  .brand {
+  .nf-nav-left {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-width: 0;
+  }
+  .nf-brand {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--nf-red);
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .nf-links {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nf-links::-webkit-scrollbar { display: none; }
+  .nf-nav-link {
+    border: 0;
+    background: transparent;
+    padding: 6px 2px;
+    font-size: 14px;
+    font-weight: 400;
+    color: #e5e5e5;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 0.16s ease, opacity 0.16s ease;
+  }
+  .nf-nav-link:hover { color: #b3b3b3; }
+  .nf-nav-link.active {
+    color: #ffffff;
+    font-weight: 700;
+  }
+  .nf-nav-right {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    margin-right: 8px;
+    flex-shrink: 0;
   }
-  .brand-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 12px var(--accent);
-  }
-  .tabs {
-    display: inline-flex;
-    background: var(--surface);
-    padding: 3px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-  }
-  .tab-btn {
-    border: 0;
-    background: transparent;
-    padding: 7px 14px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--muted);
-    cursor: pointer;
-    transition: all 0.16s ease;
-  }
-  .tab-btn.active {
-    background: var(--accent);
-    color: #111318;
-  }
-  .search-wrap {
-    flex: 1;
-    min-width: 210px;
-    max-width: 420px;
+
+  .nf-search {
     display: flex;
     align-items: center;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 0 10px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    transition: all 0.24s ease;
+    overflow: hidden;
   }
-  .search-wrap input {
-    flex: 1;
-    min-width: 0;
-    width: auto;
+  .nf-search.open {
+    background: rgba(0, 0, 0, 0.85);
+    border-color: rgba(255, 255, 255, 0.82);
+    padding-right: 4px;
+  }
+  .nf-icon-btn {
+    border: 0;
+    background: transparent;
+    color: #ffffff;
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .nf-search input {
+    width: 0;
+    opacity: 0;
     border: 0;
     outline: none;
     background: transparent;
-    padding: 8px 6px;
+    color: #ffffff;
     font-size: 13px;
+    padding: 0;
+    transition: width 0.24s ease, opacity 0.2s ease, padding 0.2s ease;
   }
+  .nf-search.open input {
+    width: 210px;
+    opacity: 1;
+    padding: 6px 6px 6px 2px;
+  }
+  .nf-search-clear {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 6px;
+    cursor: pointer;
+    display: none;
+  }
+  .nf-search.open.has-val .nf-search-clear { display: inline-flex; }
+
+  .nf-select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: rgba(0, 0, 0, 0.65);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    border-radius: 4px;
+    padding: 7px 28px 7px 11px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #ffffff;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+  }
+  .nf-select:hover, .nf-select:focus {
+    background-color: rgba(24, 24, 24, 0.95);
+    border-color: rgba(255, 255, 255, 0.78);
+    outline: none;
+  }
+  .nf-source-select {
+    max-width: 175px;
+    background-color: rgba(20, 20, 20, 0.72);
+    border-color: rgba(255, 255, 255, 0.22);
+    font-size: 12.5px;
+    padding: 6px 26px 6px 10px;
+  }
+
+  .btn-nf-white {
+    border: 0;
+    background: #ffffff;
+    color: #141414;
+    font-weight: 700;
+    font-size: 15px;
+    border-radius: 4px;
+    padding: 10px 22px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+  }
+  .btn-nf-white:hover { background: rgba(255, 255, 255, 0.82); }
+  .btn-nf-gray {
+    border: 0;
+    background: rgba(109, 109, 110, 0.7);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: 4px;
+    padding: 10px 20px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+  }
+  .btn-nf-gray:hover { background: rgba(109, 109, 110, 0.48); }
+  .btn-nf-red {
+    border: 0;
+    background: var(--nf-red);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 13px;
+    border-radius: 4px;
+    padding: 8px 16px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+  }
+  .btn-nf-red:hover { background: var(--nf-red-hover); }
   .btn-ghost {
-    border: 1px solid var(--border);
-    background: var(--surface);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.06);
     color: var(--text);
-    border-radius: 9px;
-    padding: 7px 12px;
+    border-radius: 4px;
+    padding: 7px 13px;
     font-size: 13px;
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease;
-    text-decoration: none;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -657,252 +791,474 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     flex-shrink: 0;
   }
   .btn-ghost:hover {
-    background: var(--surface-2);
-    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.52);
   }
-  .btn-accent {
-    border: 0;
-    background: var(--accent);
-    color: #111318;
-    font-weight: 600;
-    border-radius: 9px;
-    padding: 7px 14px;
-    font-size: 13px;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .select-source {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 7px 10px;
-    font-size: 13px;
-    max-width: 220px;
-  }
-  .container {
-    max-width: 1360px;
-    margin: 0 auto;
-    padding: 18px 20px calc(60px + env(safe-area-inset-bottom));
-  }
-  .pills {
+  .btn-ghost:disabled { opacity: 0.4; cursor: default; }
+
+  .nf-hero {
+    position: relative;
+    width: 100%;
+    height: clamp(360px, 56vh, 540px);
+    overflow: hidden;
+    background: #0b0b0b;
     display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 10px;
-    margin-bottom: 16px;
-    scrollbar-width: none;
+    align-items: flex-end;
+    margin-bottom: 6px;
   }
-  .pills::-webkit-scrollbar { display: none; }
-  .pill {
-    flex: 0 0 auto;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--muted);
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .pill.active {
-    background: var(--accent-dim);
-    border-color: var(--accent);
-    color: var(--accent);
-    font-weight: 600;
-  }
-  .filter-panel {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 16px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 14px;
-    margin-bottom: 16px;
-  }
-  .filter-group {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .filter-label {
-    font-size: 12px;
-    color: var(--muted);
-    margin-right: 2px;
-  }
-  .mini-pill {
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--muted);
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    cursor: pointer;
-    transition: all 0.14s ease;
-  }
-  .mini-pill.active {
-    background: var(--accent);
-    color: #111318;
-    border-color: var(--accent);
-    font-weight: 600;
-  }
-  .rank-tag {
+  .nf-hero-bg {
     position: absolute;
-    left: 6px;
-    top: 6px;
-    background: rgba(11, 13, 18, 0.82);
-    color: #fde68a;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 6px;
-    border: 1px solid rgba(229, 169, 59, 0.35);
+    inset: -20px;
+    z-index: 0;
+    overflow: hidden;
   }
-  .modal-head-actions {
-    display: flex;
+  .nf-hero-bg img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(42px) brightness(0.42) saturate(1.3);
+    transform: scale(1.16);
+    transition: opacity 0.35s ease;
+  }
+  .nf-hero-poster-wrap {
+    position: absolute;
+    right: 6%;
+    top: 72px;
+    bottom: 28px;
+    aspect-ratio: 2 / 3;
+    z-index: 1;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 24px 54px rgba(0, 0, 0, 0.78);
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,1) 68%, rgba(0,0,0,0.08) 100%);
+    mask-image: linear-gradient(180deg, rgba(0,0,0,1) 68%, rgba(0,0,0,0.08) 100%);
+  }
+  .nf-hero-poster-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: var(--surface-2);
+  }
+  .nf-hero-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background:
+      linear-gradient(90deg, #141414 14%, rgba(20, 20, 20, 0.86) 44%, rgba(20, 20, 20, 0.32) 76%, rgba(20, 20, 20, 0.55) 100%),
+      linear-gradient(180deg, rgba(20, 20, 20, 0.15) 50%, #141414 100%);
+  }
+  .nf-hero-content {
+    position: relative;
+    z-index: 3;
+    max-width: 1480px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 4% 44px;
+  }
+  .nf-hero-inner { max-width: 580px; }
+  .nf-hero-kicker {
+    display: inline-flex;
     align-items: center;
     gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #e5e5e5;
+    margin-bottom: 10px;
   }
-  .section-head {
+  .nf-badge-n {
+    background: var(--nf-red);
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    letter-spacing: 0.04em;
+  }
+  .nf-hero-title {
+    margin: 0 0 10px;
+    font-size: clamp(28px, 3.8vw, 48px);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7);
+  }
+  .nf-hero-meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    margin: 8px 0 12px;
+    gap: 10px;
+    font-size: 14px;
+    color: #dcdcdc;
+    margin-bottom: 10px;
   }
-  .section-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--text);
+  .nf-match {
+    color: var(--match-green);
+    font-weight: 700;
   }
-  .history-strip {
+  .nf-hero-sub {
+    margin: 0 0 20px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: #d2d2d2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .nf-hero-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    margin-bottom: 20px;
+    align-items: center;
   }
-  .history-card {
-    flex: 0 0 220px;
+  .nf-hero-dots {
+    position: absolute;
+    right: 4%;
+    bottom: 24px;
+    z-index: 4;
+    display: flex;
+    gap: 6px;
+  }
+  .nf-hero-dot {
+    width: 18px;
+    height: 3px;
+    border: 0;
+    padding: 0;
+    background: rgba(255, 255, 255, 0.3);
+    cursor: pointer;
+    transition: background 0.2s ease, width 0.2s ease;
+  }
+  .nf-hero-dot.active {
+    background: #ffffff;
+    width: 26px;
+  }
+
+  .nf-main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .nf-rows-wrap {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 12px 0 0;
+  }
+  .nf-row {
+    margin-bottom: 30px;
+    position: relative;
+  }
+  .nf-row-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 4%;
+    margin-bottom: 10px;
+  }
+  .nf-row-title-btn {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    color: #e5e5e5;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .nf-row-title-btn:hover { color: #ffffff; }
+  .nf-explore {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #54b9c5;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .nf-row:hover .nf-explore, .nf-row-title-btn:hover .nf-explore {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  .nf-row-action {
+    border: 0;
+    background: transparent;
+    color: var(--dim);
+    font-size: 12.5px;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+  .nf-row-action:hover { color: #ffffff; }
+  .nf-scroller-box { position: relative; }
+  .nf-scroller {
     display: flex;
     gap: 10px;
-    align-items: center;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 8px;
-    cursor: pointer;
-    transition: border-color 0.15s ease;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    padding: 6px 4% 12px;
+    scrollbar-width: none;
   }
-  .history-card:hover { border-color: var(--accent); }
-  .history-card img {
+  .nf-scroller::-webkit-scrollbar { display: none; }
+  .nf-paddle {
+    position: absolute;
+    top: 6px;
+    bottom: 12px;
     width: 44px;
-    height: 60px;
-    object-fit: cover;
-    border-radius: 6px;
-    background: var(--surface-2);
-  }
-  .history-meta {
-    min-width: 0;
-    flex: 1;
-  }
-  .history-title {
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .history-sub {
-    font-size: 12px;
-    color: var(--accent);
-    margin-top: 3px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
-    gap: 18px 14px;
-  }
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
+    z-index: 12;
+    border: 0;
+    background: rgba(20, 20, 20, 0.62);
+    color: #ffffff;
+    font-size: 28px;
     cursor: pointer;
-    transition: transform 0.18s ease, border-color 0.18s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.18s ease, background 0.18s ease;
   }
-  .card:hover {
-    transform: translateY(-3px);
-    border-color: rgba(229, 169, 59, 0.55);
+  .nf-scroller-box:hover .nf-paddle { opacity: 1; }
+  .nf-paddle:hover { background: rgba(20, 20, 20, 0.88); }
+  .nf-paddle.left { left: 0; }
+  .nf-paddle.right { right: 0; }
+
+  .nf-card {
+    position: relative;
+    flex: 0 0 158px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
   }
-  .poster-box {
+  .nf-card:hover {
+    transform: scale(1.06);
+    z-index: 10;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72);
+  }
+  .nf-grid-card {
+    flex: none;
+    width: 100%;
+  }
+  .nf-poster {
     position: relative;
     aspect-ratio: 2 / 3;
-    background: linear-gradient(145deg, #1b2232 0%, #111520 100%);
+    background: linear-gradient(155deg, #252525 0%, #161616 100%);
     overflow: hidden;
   }
-  .poster-box img {
+  .nf-poster img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
-  .poster-box img.img-failed, .history-card img.img-failed {
+  .nf-poster img.img-failed,
+  .nf-hero-bg img.img-failed,
+  .nf-hero-poster-wrap img.img-failed {
     opacity: 0;
   }
-  .badge {
+  .nf-poster-shade {
     position: absolute;
-    right: 6px;
-    bottom: 6px;
-    background: rgba(11, 13, 18, 0.82);
-    color: var(--accent);
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.02) 45%, rgba(0,0,0,0.88) 100%);
+    pointer-events: none;
+  }
+  .nf-play-hover {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.28);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    pointer-events: none;
+  }
+  .nf-card:hover .nf-play-hover { opacity: 1; }
+  .nf-play-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(20, 20, 20, 0.84);
+    border: 2px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 16px;
+    padding-left: 2px;
+  }
+  .nf-score-tag {
+    position: absolute;
+    left: 7px;
+    top: 7px;
+    background: rgba(20, 20, 20, 0.84);
+    color: var(--match-green);
     font-size: 11px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    max-width: 88%;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+  .nf-remark-tag {
+    position: absolute;
+    right: 7px;
+    top: 7px;
+    background: rgba(20, 20, 20, 0.84);
+    color: #e5e5e5;
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    max-width: 72%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .card-body { padding: 9px 10px 10px; }
-  .card-title {
-    font-size: 13.5px;
+  .nf-card-info {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 9px 8px;
+  }
+  .nf-card-title {
+    font-size: 13px;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #ffffff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  }
+  .nf-card-sub {
+    font-size: 11px;
+    color: #cccccc;
+    margin-top: 2px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .card-sub {
-    font-size: 11.5px;
-    color: var(--muted);
-    margin-top: 3px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .nf-progress-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.25);
   }
-  .pager {
+  .nf-progress-fill {
+    height: 100%;
+    width: 48%;
+    background: var(--nf-red);
+  }
+
+  .nf-top10-item {
+    flex: 0 0 212px;
+    display: flex;
+    align-items: flex-end;
+    position: relative;
+    cursor: pointer;
+    padding-left: 52px;
+  }
+  .nf-top10-num {
+    position: absolute;
+    left: 0;
+    bottom: -6px;
+    width: 68px;
+    text-align: center;
+    font-size: 96px;
+    font-weight: 900;
+    line-height: 0.84;
+    letter-spacing: -0.08em;
+    color: #141414;
+    -webkit-text-stroke: 3px #6b6b6b;
+    user-select: none;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .nf-top10-item .nf-card {
+    flex: 1;
+    width: 100%;
+    z-index: 2;
+  }
+  .nf-top10-item:hover .nf-top10-num { -webkit-text-stroke-color: #a3a3a3; }
+
+  .nf-page-shell {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: calc(78px + env(safe-area-inset-top)) 4% 0;
+  }
+  .nf-browse-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 18px;
+    margin-bottom: 18px;
+  }
+  .nf-browse-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+  .nf-browse-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-right: 6px;
+  }
+  .nf-browse-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .nf-quick-rail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    scrollbar-width: none;
+  }
+  .nf-quick-rail::-webkit-scrollbar { display: none; }
+  .nf-chip {
+    flex: 0 0 auto;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.05);
+    color: #dcdcdc;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .nf-chip:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.5);
+    color: #ffffff;
+  }
+  .nf-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+    gap: 20px 12px;
+  }
+  .nf-pager {
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 12px;
-    margin-top: 26px;
+    gap: 14px;
+    margin-top: 28px;
   }
-  .status-bar {
-    padding: 18px 0;
+  .nf-status {
+    padding: 26px 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     text-align: center;
   }
+
   .live-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -911,9 +1267,36 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     gap: 12px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 12px 14px;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+  }
+  .live-pills {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 10px;
     margin-bottom: 16px;
+    scrollbar-width: none;
+  }
+  .live-pills::-webkit-scrollbar { display: none; }
+  .pill {
+    flex: 0 0 auto;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: var(--surface-2);
+    color: var(--muted);
+    padding: 6px 15px;
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .pill.active {
+    background: var(--nf-red);
+    border-color: var(--nf-red);
+    color: #ffffff;
+    font-weight: 600;
   }
   .live-grid {
     display: grid;
@@ -922,9 +1305,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   }
   .live-card {
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 11px;
-    padding: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    padding: 13px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -935,68 +1318,90 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     justify-content: space-between;
     gap: 8px;
   }
-  .live-name {
-    font-size: 15px;
-    font-weight: 600;
-  }
+  .live-name { font-size: 15px; font-weight: 600; }
   .live-tag {
     font-size: 11px;
     color: var(--muted);
     background: var(--surface-2);
-    padding: 2px 7px;
-    border-radius: 6px;
+    padding: 2px 8px;
+    border-radius: 3px;
   }
-  .live-lines {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
+  .live-lines { display: flex; flex-wrap: wrap; gap: 6px; }
   .line-btn {
-    border: 1px solid var(--border);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     background: var(--surface-2);
     color: var(--text);
-    border-radius: 7px;
+    border-radius: 4px;
     padding: 5px 10px;
     font-size: 12px;
     cursor: pointer;
-    text-decoration: none;
+    white-space: nowrap;
   }
-  .line-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .line-btn:hover { border-color: var(--nf-red); color: #ffffff; background: rgba(229, 9, 20, 0.18); }
+
   .modal-backdrop {
     position: fixed;
     inset: 0;
     z-index: 90;
-    background: rgba(5, 7, 10, 0.92);
+    background: rgba(0, 0, 0, 0.84);
     backdrop-filter: blur(8px);
     display: none;
     align-items: flex-start;
     justify-content: center;
     overflow-y: auto;
-    padding: 24px 16px 48px;
+    padding: 26px 16px 48px;
   }
   .modal-backdrop.open { display: flex; }
   .modal-box {
     width: 100%;
     max-width: 1020px;
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
     overflow: hidden;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.85);
   }
   .modal-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    padding: 14px 20px;
+    background: #141414;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
   .modal-title {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
+  .modal-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .nf-close-circle {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--surface-2);
+    color: #ffffff;
+    font-size: 17px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .nf-close-circle:hover { background: var(--surface-3); }
   .video-stage {
     position: relative;
-    background: #000;
+    background: #000000;
     aspect-ratio: 16 / 9;
     width: 100%;
   }
@@ -1004,7 +1409,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     width: 100%;
     height: 100%;
     display: block;
-    background: #000;
+    background: #000000;
   }
   .player-helper {
     display: flex;
@@ -1012,184 +1417,227 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 10px 18px;
-    background: #10141c;
-    border-bottom: 1px solid var(--border);
+    padding: 10px 20px;
+    background: #101010;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     font-size: 12.5px;
     color: var(--muted);
   }
   .player-helper.warn {
     color: #fca5a5;
-    background: rgba(239, 68, 68, 0.08);
+    background: rgba(229, 9, 20, 0.14);
   }
-  .modal-body { padding: 16px 18px 20px; }
+  .modal-body { padding: 18px 20px 24px; }
   .ep-grid {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 10px;
-    max-height: 240px;
+    max-height: 220px;
     overflow-y: auto;
   }
   .ep-btn {
-    border: 1px solid var(--border);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     background: var(--surface-2);
-    border-radius: 8px;
-    padding: 6px 12px;
+    color: #e5e5e5;
+    border-radius: 4px;
+    padding: 6px 13px;
     font-size: 12.5px;
     cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.14s ease;
   }
+  .ep-btn:hover { border-color: rgba(255, 255, 255, 0.48); color: #ffffff; }
   .ep-btn.active {
-    background: var(--accent);
-    color: #111318;
-    border-color: var(--accent);
+    background: var(--nf-red);
+    color: #ffffff;
+    border-color: var(--nf-red);
     font-weight: 600;
   }
   .vod-desc {
-    margin-top: 14px;
-    font-size: 12.5px;
-    line-height: 1.6;
+    margin-top: 16px;
+    font-size: 13px;
+    line-height: 1.65;
     color: var(--muted);
   }
   .hidden { display: none !important; }
-  @media (max-width: 640px) {
-    .topbar-inner { padding: 10px 12px; gap: 8px; }
-    .search-wrap { order: 3; min-width: 0; max-width: none; flex: 1 1 100%; }
-    .select-source { order: 4; max-width: none; width: 100%; }
-    .container { padding: 12px 12px calc(48px + env(safe-area-inset-bottom)); }
-    .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px 10px; }
+
+  @media (max-width: 768px) {
+    .nf-nav-inner {
+      flex-wrap: wrap;
+      padding: 8px 4% 6px;
+      gap: 6px 10px;
+    }
+    .nf-nav-left { display: contents; }
+    .nf-brand { order: 1; font-size: 18px; }
+    .nf-nav-right { order: 2; gap: 6px; }
+    .nf-links {
+      order: 3;
+      width: 100%;
+      padding: 4px 0 2px;
+      gap: 14px;
+    }
+    .nf-search.open input { width: 130px; }
+    .nf-source-select { max-width: 130px; font-size: 12px; }
+    .nf-hero { height: 340px; margin-bottom: 0; }
+    .nf-hero-poster-wrap { right: 4%; top: 96px; bottom: 18px; opacity: 0.45; }
+    .nf-hero-content { padding: 0 4% 26px; }
+    .nf-hero-dots { bottom: 12px; }
+    .btn-nf-white, .btn-nf-gray { font-size: 13.5px; padding: 8px 15px; }
+    .nf-page-shell { padding-top: calc(104px + env(safe-area-inset-top)); }
+    .nf-browse-title { font-size: 21px; }
+    .nf-card { flex: 0 0 122px; }
+    .nf-top10-item { flex: 0 0 172px; padding-left: 42px; }
+    .nf-top10-num { font-size: 76px; width: 54px; }
+    .nf-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 8px; }
+    .nf-paddle { display: none; }
     .modal-backdrop { padding: 10px 8px 32px; }
   }
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="brand"><span class="brand-dot"></span><span>客厅影院</span></div>
-    <div class="tabs">
-      <button class="tab-btn active" id="tabVod" type="button">在线点播</button>
-      <button class="tab-btn" id="tabLive" type="button">电视直播</button>
+<header class="nf-nav" id="nfNav">
+  <div class="nf-nav-inner">
+    <div class="nf-nav-left">
+      <div class="nf-brand" id="brandHomeBtn">客厅影院</div>
+      <nav class="nf-links" id="navLinks">
+        <button class="nf-nav-link active" data-view="home" type="button">首页</button>
+        <button class="nf-nav-link" data-view="tv" type="button">剧集</button>
+        <button class="nf-nav-link" data-view="movie" type="button">电影</button>
+        <button class="nf-nav-link" data-view="kids" type="button">儿童动画</button>
+        <button class="nf-nav-link" data-view="streaming" type="button">海外平台</button>
+        <button class="nf-nav-link" data-view="library" type="button">全部片源</button>
+        <button class="nf-nav-link" data-view="live" type="button">电视直播</button>
+      </nav>
     </div>
-    <div class="search-wrap" id="searchBox">
-      <input id="searchInput" type="search" placeholder="搜剧名、电影、综艺、动漫（回车）..." />
-      <button class="btn-ghost" id="searchBtn" type="button" style="border:0;padding:4px 8px;">搜索</button>
+    <div class="nf-nav-right">
+      <div class="nf-search" id="searchBox">
+        <button class="nf-icon-btn" id="searchToggleBtn" type="button" title="搜索影视" aria-label="搜索">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </button>
+        <input id="searchInput" type="search" placeholder="片名 / 动画 / 演员..." />
+        <button class="nf-search-clear" id="searchClearBtn" type="button" aria-label="清空">&times;</button>
+      </div>
+      <select class="nf-select nf-source-select" id="sourceSelect" title="切换采集线路">
+        <option value="auto">智能主力源（自动防断线）</option>
+      </select>
     </div>
-    <select class="select-source" id="sourceSelect" title="切换点播线路">
-      <option value="auto">智能主力源（自动防断线）</option>
-    </select>
   </div>
 </header>
 
-<main class="container">
-  <section id="vodView">
-    <div id="historySection" class="hidden">
-      <div class="section-head">
-        <span class="section-title">最近观看</span>
-        <button class="btn-ghost" id="clearHistoryBtn" type="button" style="padding:4px 10px;font-size:12px;">清空记录</button>
+<main class="nf-main">
+  <section id="homeView">
+    <div class="nf-hero" id="heroBillboard">
+      <div class="nf-hero-bg"><img id="heroBgImg" referrerpolicy="no-referrer" alt="" /></div>
+      <div class="nf-hero-poster-wrap"><img id="heroShowcaseImg" referrerpolicy="no-referrer" alt="" /></div>
+      <div class="nf-hero-scrim"></div>
+      <div class="nf-hero-content">
+        <div class="nf-hero-inner">
+          <div class="nf-hero-kicker"><span class="nf-badge-n">TOP 1</span><span id="heroKickerText">今日热门精选</span></div>
+          <h1 class="nf-hero-title" id="heroTitle">正在载入今日热门精选...</h1>
+          <div class="nf-hero-meta" id="heroMeta"></div>
+          <p class="nf-hero-sub" id="heroSub">自动切换健康片源 · 跳过切片广告 · 音视频直连加速</p>
+          <div class="nf-hero-actions">
+            <button class="btn-nf-white" id="heroPlayBtn" type="button">&#9654; 立即播放</button>
+            <button class="btn-nf-gray" id="heroInfoBtn" type="button">&#9432; 选集与换源</button>
+          </div>
+        </div>
       </div>
-      <div class="history-strip" id="historyStrip"></div>
+      <div class="nf-hero-dots" id="heroDots"></div>
     </div>
 
-    <div class="pills" id="discoverTabs">
-      <button class="pill active" data-kind="tv" type="button">最近热播剧</button>
-      <button class="pill" data-kind="library" type="button">全部片源</button>
-      <button class="pill" data-kind="kids" type="button">儿童动画</button>
-      <button class="pill" data-kind="streaming" type="button">奈飞 / 迪士尼 / 海外</button>
-      <button class="pill" data-kind="movie" type="button">热门电影</button>
-      <button class="pill" data-kind="variety" type="button">热门综艺</button>
-      <button class="pill" data-kind="anime" type="button">热门动漫</button>
+    <div class="nf-rows-wrap" id="homeRows">
+      <div class="nf-status" id="homeLoadingHint">正在加载精选片单...</div>
     </div>
+  </section>
 
-    <div class="filter-panel" id="filterPanel">
-      <div class="filter-group" id="regionGroup">
-        <span class="filter-label">地区</span>
-        <button class="mini-pill active" data-region="all" type="button">全部地区</button>
-        <button class="mini-pill" data-region="cn" type="button">大陆</button>
-        <button class="mini-pill" data-region="hk_tw" type="button">港澳台</button>
-        <button class="mini-pill" data-region="jp_kr" type="button">日韩</button>
-        <button class="mini-pill" data-region="west" type="button">欧美</button>
+  <section id="browseView" class="nf-page-shell hidden">
+    <div class="nf-browse-bar">
+      <div class="nf-browse-left">
+        <h2 class="nf-browse-title" id="browseTitle">剧集</h2>
+        <select class="nf-select hidden" id="catSelect" title="片源分类"></select>
+        <select class="nf-select hidden" id="kidsSubSelect" title="儿童专题">
+          <option value="all">全部儿童</option>
+          <option value="cn">中文动画</option>
+          <option value="en">英文原声</option>
+          <option value="disney">迪士尼·皮克斯</option>
+          <option value="phonics">英文儿歌与拼读</option>
+        </select>
+        <select class="nf-select hidden" id="streamSubSelect" title="海外平台">
+          <option value="all">全部海外</option>
+          <option value="netflix">Netflix 奈飞</option>
+          <option value="disney">Disney+ 迪士尼</option>
+          <option value="hbo">HBO / Max</option>
+          <option value="appletv">Apple TV+</option>
+          <option value="other_stream">Amazon / BBC</option>
+        </select>
+        <select class="nf-select hidden" id="regionSelect" title="地区筛选">
+          <option value="all">全部地区</option>
+          <option value="cn">中国大陆</option>
+          <option value="hk_tw">港澳台</option>
+          <option value="jp_kr">日韩</option>
+          <option value="west">欧美</option>
+        </select>
+        <select class="nf-select hidden" id="yearSelect" title="年份筛选">
+          <option value="all">全部年份</option>
+          <option value="2026">2026</option>
+          <option value="2025">2025</option>
+          <option value="2024">2024</option>
+          <option value="2023">2023</option>
+          <option value="earlier">2022及更早</option>
+        </select>
       </div>
-      <div class="filter-group" id="yearGroup">
-        <span class="filter-label">年份</span>
-        <button class="mini-pill active" data-year="all" type="button">全部年份</button>
-        <button class="mini-pill" data-year="2026" type="button">2026</button>
-        <button class="mini-pill" data-year="2025" type="button">2025</button>
-        <button class="mini-pill" data-year="2024" type="button">2024</button>
-        <button class="mini-pill" data-year="2023" type="button">2023</button>
-        <button class="mini-pill" data-year="earlier" type="button">2022及更早</button>
-      </div>
-      <div class="filter-group" id="sortGroup">
-        <span class="filter-label">排序</span>
-        <button class="mini-pill active" data-sort="hot" type="button">最近热播</button>
-        <button class="mini-pill" data-sort="latest" type="button">最新更新</button>
-        <button class="mini-pill" data-sort="rating" type="button">评分优先</button>
-      </div>
-    </div>
-
-    <div class="filter-panel hidden" id="kidsPanel">
-      <div class="filter-group" id="kidsSubGroup" style="width:100%;">
-        <span class="filter-label">儿童专题</span>
-        <button class="mini-pill active" data-kids-sub="all" type="button">全部儿童</button>
-        <button class="mini-pill" data-kids-sub="cn" type="button">中文动画</button>
-        <button class="mini-pill" data-kids-sub="en" type="button">英文原声</button>
-        <button class="mini-pill" data-kids-sub="disney" type="button">迪士尼·皮克斯</button>
-        <button class="mini-pill" data-kids-sub="phonics" type="button">英文儿歌与拼读</button>
-      </div>
-      <div class="filter-group" id="kidsQuickChips" style="width:100%;">
-        <span class="filter-label">中英双语片单</span>
-        <button class="mini-pill" data-quick="布鲁伊" type="button">布鲁伊 Bluey</button>
-        <button class="mini-pill" data-quick="小猪佩奇" type="button">小猪佩奇 Peppa</button>
-        <button class="mini-pill" data-quick="汪汪队立大功" type="button">汪汪队</button>
-        <button class="mini-pill" data-quick="海底小纵队" type="button">海底小纵队</button>
-        <button class="mini-pill" data-quick="小羊肖恩" type="button">小羊肖恩</button>
-        <button class="mini-pill" data-quick="海绵宝宝" type="button">海绵宝宝</button>
-        <button class="mini-pill" data-quick="猫和老鼠" type="button">猫和老鼠</button>
-        <button class="mini-pill" data-quick="熊出没" type="button">熊出没</button>
-        <button class="mini-pill" data-quick="喜羊羊与灰太狼" type="button">喜羊羊</button>
-        <button class="mini-pill" data-quick="超级飞侠" type="button">超级飞侠</button>
-        <button class="mini-pill" data-quick="大耳朵图图" type="button">大耳朵图图</button>
-        <button class="mini-pill" data-quick="冰雪奇缘" type="button">冰雪奇缘</button>
-        <button class="mini-pill" data-quick="疯狂动物城" type="button">疯狂动物城</button>
-        <button class="mini-pill" data-quick="English Singsing" type="button">English Singsing</button>
-        <button class="mini-pill" data-quick="Dave and Ava" type="button">Dave and Ava</button>
-      </div>
-    </div>
-
-    <div class="filter-panel hidden" id="streamingPanel">
-      <div class="filter-group" id="streamingSubGroup" style="width:100%;">
-        <span class="filter-label">海外平台</span>
-        <button class="mini-pill active" data-stream-sub="all" type="button">全部海外</button>
-        <button class="mini-pill" data-stream-sub="netflix" type="button">Netflix 奈飞</button>
-        <button class="mini-pill" data-stream-sub="disney" type="button">Disney+ 迪士尼</button>
-        <button class="mini-pill" data-stream-sub="hbo" type="button">HBO / Max</button>
-        <button class="mini-pill" data-stream-sub="appletv" type="button">Apple TV+</button>
-        <button class="mini-pill" data-stream-sub="other_stream" type="button">Amazon / BBC</button>
+      <div class="nf-browse-right">
+        <select class="nf-select" id="sortSelect" title="排序方式">
+          <option value="hot">热播推荐</option>
+          <option value="latest">最新上线</option>
+          <option value="rating">豆瓣高分</option>
+          <option value="year_desc">年份最新</option>
+        </select>
+        <button class="btn-ghost hidden" id="resetFilterBtn" type="button">重置筛选</button>
       </div>
     </div>
 
-    <div class="pills hidden" id="categoryPills"></div>
-    <div class="grid" id="vodGrid"></div>
-    <div class="status-bar" id="vodStatus">正在加载最近热播剧...</div>
-    <div class="pager hidden" id="vodPager">
+    <div class="nf-quick-rail hidden" id="kidsQuickChips">
+      <button class="nf-chip" data-quick="布鲁伊" type="button">布鲁伊 Bluey</button>
+      <button class="nf-chip" data-quick="小猪佩奇" type="button">小猪佩奇 Peppa</button>
+      <button class="nf-chip" data-quick="汪汪队立大功" type="button">汪汪队</button>
+      <button class="nf-chip" data-quick="海底小纵队" type="button">海底小纵队</button>
+      <button class="nf-chip" data-quick="小羊肖恩" type="button">小羊肖恩</button>
+      <button class="nf-chip" data-quick="海绵宝宝" type="button">海绵宝宝</button>
+      <button class="nf-chip" data-quick="猫和老鼠" type="button">猫和老鼠</button>
+      <button class="nf-chip" data-quick="熊出没" type="button">熊出没</button>
+      <button class="nf-chip" data-quick="喜羊羊与灰太狼" type="button">喜羊羊</button>
+      <button class="nf-chip" data-quick="超级飞侠" type="button">超级飞侠</button>
+      <button class="nf-chip" data-quick="大耳朵图图" type="button">大耳朵图图</button>
+      <button class="nf-chip" data-quick="冰雪奇缘" type="button">冰雪奇缘</button>
+      <button class="nf-chip" data-quick="疯狂动物城" type="button">疯狂动物城</button>
+      <button class="nf-chip" data-quick="English Singsing" type="button">English Singsing</button>
+      <button class="nf-chip" data-quick="Dave and Ava" type="button">Dave and Ava</button>
+    </div>
+
+    <div class="nf-grid" id="vodGrid"></div>
+    <div class="nf-status" id="vodStatus"></div>
+    <div class="nf-pager hidden" id="vodPager">
       <button class="btn-ghost" id="prevPageBtn" type="button">上一页</button>
       <span id="pageLabel" style="font-size:13px;color:var(--muted);">第 1 页</span>
       <button class="btn-ghost" id="nextPageBtn" type="button">下一页</button>
     </div>
   </section>
 
-  <section id="liveView" class="hidden">
+  <section id="liveView" class="nf-page-shell hidden">
     <div class="live-toolbar">
       <div id="liveToolbarHint" style="font-size:13px;color:var(--muted);">
         提示：Mac 上点击频道即可试播；部分纯 HTTP 直播台在 HTTPS 网页下可能被浏览器拦截，推荐用 Safari 或右侧 <b>IINA 一键直连</b>（全台毫秒换台）。
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a class="btn-accent" id="openIinaAllBtn" href="#">在 IINA 中打开完整直播单</a>
+        <a class="btn-nf-red" id="openIinaAllBtn" href="#">在 IINA 中打开完整直播单</a>
         <button class="btn-ghost" id="copyIptvUrlBtn" type="button">复制 M3U 地址</button>
       </div>
     </div>
-    <div class="pills" id="livePills"></div>
+    <div class="live-pills" id="livePills"></div>
     <div class="live-grid" id="liveGrid"></div>
-    <div class="status-bar" id="liveStatus"></div>
+    <div class="nf-status" id="liveStatus"></div>
   </section>
 </main>
 
@@ -1198,22 +1646,22 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     <div class="modal-head">
       <div class="modal-title" id="modalTitle">正在加载...</div>
       <div class="modal-head-actions">
-        <select class="select-source" id="modalSourceSelect" title="切换当前剧集采集源" style="padding:5px 8px;font-size:12px;max-width:170px;"></select>
-        <button class="btn-ghost" id="closeModalBtn" type="button">关闭 (Esc)</button>
+        <select class="nf-select nf-source-select" id="modalSourceSelect" title="切换当前剧集采集源" style="max-width:170px;"></select>
+        <button class="nf-close-circle" id="closeModalBtn" type="button" aria-label="关闭">&times;</button>
       </div>
     </div>
     <div class="video-stage">
       <video id="videoEl" controls playsinline autoplay></video>
     </div>
     <div class="player-helper" id="playerHelper">
-      <span id="playerHintText">推荐使用 Mac / iPad 原生 Safari 观看（零跨域兼容 + 支持隔空投送 AirPlay）。</span>
+      <span id="playerHintText">推荐使用 Mac / iPad / iPhone 原生 Safari 观看（支持画中画与隔空投送 AirPlay）。</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-ghost" id="copyStreamBtn" type="button" style="padding:4px 10px;font-size:12px;">复制当前播放地址</button>
         <a class="btn-ghost" id="openIinaStreamBtn" href="#" style="padding:4px 10px;font-size:12px;">用 IINA 打开</a>
       </div>
     </div>
     <div class="modal-body">
-      <div id="versionSection" class="hidden" style="margin-bottom:12px;">
+      <div id="versionSection" class="hidden" style="margin-bottom:14px;">
         <div style="font-size:13px;color:var(--muted);">版本 / 配音 / 季数切换</div>
         <div class="ep-grid" id="versionGrid" style="max-height:96px;"></div>
       </div>
@@ -1231,9 +1679,19 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   var HISTORY_KEY = "appletv_cn_web_history_v1";
   var IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
 
+  var VIEW_TITLES = {
+    tv: "剧集",
+    movie: "电影",
+    kids: "儿童动画 · 探索精选",
+    streaming: "海外平台 · Netflix / Disney+",
+    library: "全部片源",
+    anime: "热门动漫",
+    variety: "热门综艺"
+  };
+
   var state = {
-    mode: "vod",
-    discoverKind: "tv",
+    view: "home",
+    previousBrowseView: "tv",
     kidsSub: "all",
     streamSub: "all",
     region: "all",
@@ -1245,6 +1703,10 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     wd: "",
     pg: 1,
     pageCount: 1,
+    homeLoaded: false,
+    heroSlides: [],
+    heroIndex: 0,
+    heroTimer: null,
     liveChannels: [],
     liveGroup: "央视",
     hlsInstance: null,
@@ -1275,6 +1737,17 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     return url;
   }
 
+  function bindImgFallback(root) {
+    if (!root) return;
+    var imgs = root.querySelectorAll("img");
+    for (var i = 0; i < imgs.length; i++) {
+      (function (img) {
+        img.classList.remove("img-failed");
+        img.onerror = function () { this.classList.add("img-failed"); };
+      })(imgs[i]);
+    }
+  }
+
   function clientRegionBucket(areaText, typeNameText) {
     var combined = String(areaText || "") + " " + String(typeNameText || "");
     if (/香港|台湾|港台|港澳台|中国香港|中国台湾|澳门/i.test(combined)) return "hk_tw";
@@ -1286,7 +1759,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
   function clientMatchesYear(yearVal, yf) {
     if (!yf || yf === "all") return true;
-    var m = /(19\d{2}|20\d{2})/.exec(String(yearVal || ""));
+    var m = /(19\\d{2}|20\\d{2})/.exec(String(yearVal || ""));
     var ny = m ? Number(m[1]) : 0;
     if (yf === "earlier") return ny > 0 && ny <= 2022;
     return ny === Number(yf);
@@ -1295,8 +1768,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   function clientRankMacCms(list, sortMode) {
     var arr = (list || []).slice();
     arr.sort(function (a, b) {
-      var ya = Number((/(19\d{2}|20\d{2})/.exec(String(a.vod_year || "")) || [0, 0])[1]);
-      var yb = Number((/(19\d{2}|20\d{2})/.exec(String(b.vod_year || "")) || [0, 0])[1]);
+      var ya = Number((/(19\\d{2}|20\\d{2})/.exec(String(a.vod_year || "")) || [0, 0])[1]);
+      var yb = Number((/(19\\d{2}|20\\d{2})/.exec(String(b.vod_year || "")) || [0, 0])[1]);
       var ha = Number(a.vod_hits || 0);
       var hb = Number(b.vod_hits || 0);
       var ra = parseFloat(a.vod_douban_score || a.vod_score || 0) || 0;
@@ -1305,6 +1778,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       var tb = Date.parse(String(b.vod_time || "").replace(" ", "T")) || 0;
       if (sortMode === "latest") return (tb - ta) || (hb - ha);
       if (sortMode === "rating") return (rb - ra) || (yb - ya) || (hb - ha);
+      if (sortMode === "year_desc") return (yb - ya) || (rb - ra) || (hb - ha);
       var rA = ya >= 2026 ? 2 : ya >= 2025 ? 1 : 0;
       var rB = yb >= 2026 ? 2 : yb >= 2025 ? 1 : 0;
       if (rB !== rA) return rB - rA;
@@ -1344,34 +1818,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         ts: Date.now()
       });
       localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 12)));
-      renderHistory();
+      renderHistoryRowInHome();
     } catch (e) {}
-  }
-
-  function renderHistory() {
-    var list = loadHistory();
-    var sec = byId("historySection");
-    var strip = byId("historyStrip");
-    if (!list.length || state.wd) {
-      sec.classList.add("hidden");
-      return;
-    }
-    sec.classList.remove("hidden");
-    strip.innerHTML = "";
-    list.forEach(function (entry) {
-      var div = document.createElement("div");
-      div.className = "history-card";
-      div.innerHTML =
-        '<img referrerpolicy="no-referrer" src="' + escapeHtml(proxifyCover(entry.vod_pic)) + '" alt="" loading="lazy" onerror="this.classList.add(\\'img-failed\\')" />' +
-        '<div class="history-meta">' +
-          '<div class="history-title">' + escapeHtml(entry.vod_name) + '</div>' +
-          '<div class="history-sub">续播：' + escapeHtml(entry.epName || "第1集") + '</div>' +
-        '</div>';
-      div.addEventListener("click", function () {
-        openVodModal(entry, entry.epIdx || 0);
-      });
-      strip.appendChild(div);
-    });
   }
 
   function parseXmlVodResponse(xmlText) {
@@ -1456,112 +1904,330 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     } catch (e) {}
   }
 
-  function updateFilterVisibility() {
-    var isSearching = Boolean(state.wd);
-    var isKids = !isSearching && state.discoverKind === "kids";
-    var isStreaming = !isSearching && state.discoverKind === "streaming";
-    var isLibrary = !isSearching && state.discoverKind === "library";
-    if (byId("filterPanel")) byId("filterPanel").classList.toggle("hidden", isKids || isStreaming);
-    if (byId("kidsPanel")) byId("kidsPanel").classList.toggle("hidden", !isKids);
-    if (byId("streamingPanel")) byId("streamingPanel").classList.toggle("hidden", !isStreaming);
-    if (byId("categoryPills")) byId("categoryPills").classList.toggle("hidden", !isLibrary);
-  }
-
   async function loadCategories() {
+    var sel = byId("catSelect");
+    if (!sel) return;
     try {
       var data = await fetchVodApi("ac=list&pg=1");
-      var pills = byId("categoryPills");
-      pills.innerHTML = "";
-      var allBtn = document.createElement("button");
-      allBtn.type = "button";
-      allBtn.className = "pill" + (state.tid === "" ? " active" : "");
-      allBtn.textContent = "全部片源";
-      allBtn.addEventListener("click", function () {
-        state.tid = "";
-        state.wd = "";
-        state.pg = 1;
-        byId("searchInput").value = "";
-        loadCategories();
-        loadVodGrid();
-      });
-      pills.appendChild(allBtn);
-
+      sel.innerHTML = "";
+      var allOpt = document.createElement("option");
+      allOpt.value = "";
+      allOpt.textContent = "全部片源分类";
+      sel.appendChild(allOpt);
       (data.class || []).forEach(function (cls) {
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "pill" + (String(state.tid) === String(cls.type_id) ? " active" : "");
-        btn.textContent = cls.type_name;
-        btn.addEventListener("click", function () {
-          state.tid = String(cls.type_id);
-          state.wd = "";
-          state.pg = 1;
-          byId("searchInput").value = "";
-          loadCategories();
-          loadVodGrid();
-        });
-        pills.appendChild(btn);
+        var opt = document.createElement("option");
+        opt.value = String(cls.type_id);
+        opt.textContent = cls.type_name;
+        sel.appendChild(opt);
       });
+      sel.value = state.tid;
     } catch (e) {}
   }
 
-  function renderVodCards(cards, isHotDiscover) {
-    var grid = byId("vodGrid");
-    grid.innerHTML = "";
-    cards.forEach(function (cardData) {
-      var title = cardData.title || cardData.vod_name || "";
-      var cover = cardData.cover || cardData.vod_pic || "";
-      var year = cardData.year || cardData.vod_year || "";
-      var regionLabel = cardData.regionLabel || "";
-      var typeName = cardData.type_name || "";
-      var rating = cardData.rating || "";
-      var remarks = cardData.remarks || cardData.vod_remarks || "";
-      var subText = [year, regionLabel || typeName].filter(Boolean).join(" · ") || "高清在线";
+  function createPosterCard(cardData, opts) {
+    var options = opts || {};
+    var title = cardData.title || cardData.vod_name || "";
+    var cover = cardData.cover || cardData.vod_pic || "";
+    var year = cardData.year || cardData.vod_year || "";
+    var regionLabel = cardData.regionLabel || "";
+    var typeName = cardData.type_name || "";
+    var rating = cardData.rating || "";
+    var remarks = cardData.remarks || cardData.vod_remarks || "";
+    var subText = options.subOverride || [year, regionLabel || typeName].filter(Boolean).join(" · ") || "高清在线";
 
-      var card = document.createElement("div");
-      card.className = "card";
-      card.innerHTML =
-        '<div class="poster-box">' +
-          '<img referrerpolicy="no-referrer" src="' + escapeHtml(proxifyCover(cover)) + '" alt="' + escapeHtml(title) + '" loading="lazy" onerror="this.classList.add(\\'img-failed\\')" />' +
-          (rating ? '<span class="rank-tag">豆瓣 ' + escapeHtml(rating) + '</span>' : "") +
-          (remarks ? '<span class="badge">' + escapeHtml(remarks) + '</span>' : "") +
+    var card = document.createElement("div");
+    card.className = "nf-card" + (options.isGrid ? " nf-grid-card" : "");
+    card.innerHTML =
+      '<div class="nf-poster">' +
+        '<img referrerpolicy="no-referrer" src="' + escapeHtml(proxifyCover(cover)) + '" alt="' + escapeHtml(title) + '" loading="lazy" />' +
+        '<div class="nf-poster-shade"></div>' +
+        (rating ? '<span class="nf-score-tag">豆瓣 ' + escapeHtml(rating) + '</span>' : "") +
+        (remarks ? '<span class="nf-remark-tag">' + escapeHtml(remarks) + '</span>' : "") +
+        '<div class="nf-play-hover"><div class="nf-play-circle">&#9654;</div></div>' +
+        '<div class="nf-card-info">' +
+          '<div class="nf-card-title">' + escapeHtml(title) + '</div>' +
+          '<div class="nf-card-sub">' + escapeHtml(subText) + '</div>' +
         '</div>' +
-        '<div class="card-body">' +
-          '<div class="card-title">' + escapeHtml(title) + '</div>' +
-          '<div class="card-sub">' + escapeHtml(subText) + '</div>' +
-        '</div>';
-      card.addEventListener("click", function () {
-        if (cardData.vod_play_url) {
-          openVodModal(cardData, 0);
-        } else if (isHotDiscover || cardData.fromDouban) {
-          openHotCardAndResolve(cardData);
-        } else {
-          openVodModal(cardData, 0);
-        }
+        (options.isHistory ? '<div class="nf-progress-track"><div class="nf-progress-fill"></div></div>' : "") +
+      '</div>';
+
+    bindImgFallback(card);
+
+    card.addEventListener("click", function () {
+      if (options.isHistory) {
+        openVodModal(cardData, cardData.epIdx || 0);
+      } else if (cardData.vod_play_url) {
+        openVodModal(cardData, 0);
+      } else if (options.isDiscover || cardData.fromDouban) {
+        openHotCardAndResolve(cardData);
+      } else {
+        openVodModal(cardData, 0);
+      }
+    });
+    return card;
+  }
+
+  function renderHeroSlide(idx) {
+    if (!state.heroSlides.length) return;
+    state.heroIndex = ((idx % state.heroSlides.length) + state.heroSlides.length) % state.heroSlides.length;
+    var item = state.heroSlides[state.heroIndex];
+    var bgImg = byId("heroBgImg");
+    var showcaseImg = byId("heroShowcaseImg");
+    var coverSrc = proxifyCover(item.cover || "");
+    bgImg.classList.remove("img-failed");
+    showcaseImg.classList.remove("img-failed");
+    bgImg.src = coverSrc;
+    showcaseImg.src = coverSrc;
+    bgImg.onerror = function () { this.classList.add("img-failed"); };
+    showcaseImg.onerror = function () { this.classList.add("img-failed"); };
+
+    byId("heroKickerText").textContent = "今日热播 TOP " + (state.heroIndex + 1);
+    byId("heroTitle").textContent = item.title || "";
+    var metaParts = [];
+    if (item.rating) metaParts.push('<span class="nf-match">豆瓣 ' + escapeHtml(item.rating) + '</span>');
+    if (item.year) metaParts.push('<span>' + escapeHtml(item.year) + '</span>');
+    if (item.regionLabel) metaParts.push('<span>' + escapeHtml(item.regionLabel) + '</span>');
+    if (item.remarks) metaParts.push('<span>' + escapeHtml(item.remarks) + '</span>');
+    byId("heroMeta").innerHTML = metaParts.join("<span>&middot;</span>");
+    byId("heroSub").textContent = item.subtitle || "点击立即播放，自动匹配多线路高清片源并支持国语 / 原声切换";
+
+    var dotsBox = byId("heroDots");
+    dotsBox.innerHTML = "";
+    state.heroSlides.forEach(function (_s, dIdx) {
+      var dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "nf-hero-dot" + (dIdx === state.heroIndex ? " active" : "");
+      dot.addEventListener("click", function () {
+        renderHeroSlide(dIdx);
+        restartHeroTimer();
       });
-      grid.appendChild(card);
+      dotsBox.appendChild(dot);
     });
   }
 
-  async function loadVodGrid() {
+  function restartHeroTimer() {
+    if (state.heroTimer) {
+      clearInterval(state.heroTimer);
+      state.heroTimer = null;
+    }
+    if (state.heroSlides.length > 1) {
+      state.heroTimer = setInterval(function () {
+        if (state.view === "home" && !byId("playerModal").classList.contains("open")) {
+          renderHeroSlide(state.heroIndex + 1);
+        }
+      }, 7000);
+    }
+  }
+
+  function createSwimlane(id, title, items, opts) {
+    var options = opts || {};
+    var sec = document.createElement("div");
+    sec.className = "nf-row";
+    sec.id = id;
+
+    var head = document.createElement("div");
+    head.className = "nf-row-head";
+
+    var titleBtn = document.createElement("button");
+    titleBtn.type = "button";
+    titleBtn.className = "nf-row-title-btn";
+    titleBtn.innerHTML =
+      '<span>' + escapeHtml(title) + '</span>' +
+      (options.onExplore ? '<span class="nf-explore">探索全部 &rsaquo;</span>' : "");
+    if (options.onExplore) {
+      titleBtn.addEventListener("click", options.onExplore);
+    }
+    head.appendChild(titleBtn);
+
+    if (options.clearAction) {
+      var clrBtn = document.createElement("button");
+      clrBtn.type = "button";
+      clrBtn.className = "nf-row-action";
+      clrBtn.textContent = "清空记录";
+      clrBtn.addEventListener("click", options.clearAction);
+      head.appendChild(clrBtn);
+    }
+
+    var box = document.createElement("div");
+    box.className = "nf-scroller-box";
+    var scroller = document.createElement("div");
+    scroller.className = "nf-scroller";
+
+    items.forEach(function (item, idx) {
+      if (options.isTop10) {
+        var wrap = document.createElement("div");
+        wrap.className = "nf-top10-item";
+        var num = document.createElement("div");
+        num.className = "nf-top10-num";
+        num.textContent = String(idx + 1);
+        wrap.appendChild(num);
+        var card = createPosterCard(item, { isDiscover: true });
+        wrap.appendChild(card);
+        wrap.addEventListener("click", function (ev) {
+          if (ev.target === wrap || ev.target === num) {
+            card.click();
+          }
+        });
+        scroller.appendChild(wrap);
+      } else {
+        var subOv = options.isHistory ? ("续播：" + (item.epName || "第1集")) : "";
+        scroller.appendChild(createPosterCard(item, {
+          isDiscover: !options.isHistory,
+          isHistory: options.isHistory,
+          subOverride: subOv
+        }));
+      }
+    });
+
+    var leftBtn = document.createElement("button");
+    leftBtn.type = "button";
+    leftBtn.className = "nf-paddle left";
+    leftBtn.innerHTML = "&lsaquo;";
+    leftBtn.addEventListener("click", function () {
+      scroller.scrollBy({ left: -Math.max(300, scroller.clientWidth * 0.8), behavior: "smooth" });
+    });
+
+    var rightBtn = document.createElement("button");
+    rightBtn.type = "button";
+    rightBtn.className = "nf-paddle right";
+    rightBtn.innerHTML = "&rsaquo;";
+    rightBtn.addEventListener("click", function () {
+      scroller.scrollBy({ left: Math.max(300, scroller.clientWidth * 0.8), behavior: "smooth" });
+    });
+
+    box.appendChild(leftBtn);
+    box.appendChild(scroller);
+    box.appendChild(rightBtn);
+    sec.appendChild(head);
+    sec.appendChild(box);
+    return sec;
+  }
+
+  function renderHistoryRowInHome() {
+    var container = byId("homeRows");
+    if (!container) return;
+    var old = byId("rowContinueWatching");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var hist = loadHistory();
+    if (!hist.length) return;
+    var rowEl = createSwimlane("rowContinueWatching", "继续观看", hist, {
+      isHistory: true,
+      clearAction: function () {
+        localStorage.removeItem(HISTORY_KEY);
+        renderHistoryRowInHome();
+      }
+    });
+    container.insertBefore(rowEl, container.firstChild);
+  }
+
+  async function fetchDiscoverSafe(qs) {
+    try {
+      var r = await fetch(BASE + "/discover/hot?" + qs);
+      if (!r.ok) return [];
+      var d = await r.json();
+      return d.items || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function loadHomeView() {
+    if (state.homeLoaded) {
+      renderHistoryRowInHome();
+      return;
+    }
+    var container = byId("homeRows");
+    var loadingHint = byId("homeLoadingHint");
+
+    var rowDefs = [
+      { id: "rowTop10", title: "今日热播 Top 10", qs: "kind=tv&region=all&year=all&sort=hot", isTop10: true, targetView: "tv" },
+      { id: "rowNetflix", title: "Netflix 奈飞精选", qs: "kind=streaming&sub=netflix&sort=hot", targetView: "streaming", sub: "netflix" },
+      { id: "rowDisney", title: "Disney+ 迪士尼与海外热剧", qs: "kind=streaming&sub=disney&sort=hot", targetView: "streaming", sub: "disney" },
+      { id: "rowMovies", title: "热门电影推荐", qs: "kind=movie&region=all&year=all&sort=hot", targetView: "movie" },
+      { id: "rowKidsEn", title: "儿童动画 · 英文启蒙与迪士尼", qs: "kind=kids&sub=en&sort=hot", targetView: "kids", sub: "en" },
+      { id: "rowKidsPhonics", title: "儿童英文儿歌与自然拼读", qs: "kind=kids&sub=phonics&sort=hot", targetView: "kids", sub: "phonics" },
+      { id: "rowAnime", title: "热门动漫追番", qs: "kind=anime&region=all&year=all&sort=hot", targetView: "anime" }
+    ];
+
+    var results = await Promise.all(rowDefs.map(function (def) { return fetchDiscoverSafe(def.qs); }));
+    state.homeLoaded = true;
+    if (loadingHint) loadingHint.remove();
+    container.innerHTML = "";
+    renderHistoryRowInHome();
+
+    var topItems = results[0] || [];
+    if (topItems.length) {
+      state.heroSlides = topItems.slice(0, 5);
+      renderHeroSlide(0);
+      restartHeroTimer();
+    }
+
+    rowDefs.forEach(function (def, idx) {
+      var list = results[idx] || [];
+      if (!list.length) return;
+      var shown = def.isTop10 ? list.slice(0, 10) : list.slice(0, 16);
+      var rowEl = createSwimlane(def.id, def.title, shown, {
+        isTop10: Boolean(def.isTop10),
+        onExplore: function () {
+          if (def.targetView === "streaming" && def.sub) state.streamSub = def.sub;
+          if (def.targetView === "kids" && def.sub) state.kidsSub = def.sub;
+          navigateView(def.targetView, true);
+        }
+      });
+      container.appendChild(rowEl);
+    });
+  }
+
+  function syncFilterControlsUI() {
+    var v = state.view;
+    var isSearch = Boolean(state.wd);
+    byId("browseTitle").textContent = isSearch
+      ? "搜索「" + state.wd + "」"
+      : (VIEW_TITLES[v] || "精选片单");
+
+    byId("catSelect").classList.toggle("hidden", isSearch || v !== "library");
+    byId("kidsSubSelect").classList.toggle("hidden", isSearch || v !== "kids");
+    byId("streamSubSelect").classList.toggle("hidden", isSearch || v !== "streaming");
+    byId("regionSelect").classList.toggle("hidden", v === "kids" || v === "streaming");
+    byId("yearSelect").classList.toggle("hidden", v === "kids");
+    byId("kidsQuickChips").classList.toggle("hidden", isSearch || v !== "kids");
+
+    byId("catSelect").value = state.tid;
+    byId("kidsSubSelect").value = state.kidsSub;
+    byId("streamSubSelect").value = state.streamSub;
+    byId("regionSelect").value = state.region;
+    byId("yearSelect").value = state.year;
+    byId("sortSelect").value = state.sort;
+
+    var hasActiveFilter =
+      state.tid !== "" ||
+      state.region !== "all" ||
+      state.year !== "all" ||
+      state.sort !== "hot" ||
+      (v === "kids" && state.kidsSub !== "all") ||
+      (v === "streaming" && state.streamSub !== "all");
+    byId("resetFilterBtn").classList.toggle("hidden", !hasActiveFilter);
+  }
+
+  async function loadBrowseGrid() {
     var grid = byId("vodGrid");
     var status = byId("vodStatus");
     var pager = byId("vodPager");
     grid.innerHTML = "";
     pager.classList.add("hidden");
-    renderHistory();
-    updateFilterVisibility();
+    syncFilterControlsUI();
 
-    var useLibraryMode = Boolean(state.wd) || state.discoverKind === "library";
+    var useLibraryMode = Boolean(state.wd) || state.view === "library";
 
     if (!useLibraryMode) {
-      status.textContent = "正在加载片单...";
+      status.textContent = "正在加载筛选结果...";
       try {
-        var subParam = state.discoverKind === "kids"
+        var subParam = state.view === "kids"
           ? state.kidsSub
-          : (state.discoverKind === "streaming" ? state.streamSub : "all");
+          : (state.view === "streaming" ? state.streamSub : "all");
         var dUrl =
           BASE +
-          "/discover/hot?kind=" + encodeURIComponent(state.discoverKind) +
+          "/discover/hot?kind=" + encodeURIComponent(state.view) +
           "&sub=" + encodeURIComponent(subParam) +
           "&region=" + encodeURIComponent(state.region) +
           "&year=" + encodeURIComponent(state.year) +
@@ -1574,45 +2240,69 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         state.pageCount = Math.max(1, Number(data.pageCount || 1));
 
         if (!items.length) {
-          status.textContent = "当前筛选下暂无结果，可切换子分类或点「全部片源」查看。";
+          status.textContent = "当前筛选条件下暂无片单，可点击右上角「重置筛选」或切换「全部片源」。";
           return;
         }
         status.textContent = "";
-        renderVodCards(items, true);
+        items.forEach(function (it) {
+          grid.appendChild(createPosterCard(it, { isDiscover: true, isGrid: true }));
+        });
         byId("pageLabel").textContent = "第 " + state.pg + " / " + state.pageCount + " 页";
         byId("prevPageBtn").disabled = state.pg <= 1;
         byId("nextPageBtn").disabled = state.pg >= state.pageCount;
         pager.classList.remove("hidden");
       } catch (err) {
-        status.textContent = "片单加载失败（" + err.message + "），请切换「全部片源」。";
+        status.textContent = "加载失败（" + err.message + "），请切换「全部片源」。";
       }
       return;
     }
 
     status.textContent = state.wd ? "正在全库搜索「" + state.wd + "」..." : "正在加载全部片源...";
     try {
-      var q = "ac=detail&pg=" + encodeURIComponent(state.pg);
-      if (state.wd) {
-        q += "&wd=" + encodeURIComponent(state.wd);
-      } else if (state.tid) {
-        q += "&t=" + encodeURIComponent(state.tid);
-      }
-      var rawData = await fetchVodApi(q);
-      var rawList = rawData.list || [];
-      state.pageCount = Math.max(1, Number(rawData.pagecount || 1));
+      var isMultiPageFilter = !state.wd && (state.region !== "all" || state.year !== "all");
+      var rawList = [];
+      var rawPageCount = 1;
 
-      if (state.wd && !rawList.length && state.sourceKey === "auto") {
-        var altKeys = getOrderedSourceKeys("").slice(0, 6);
-        for (var ai = 0; ai < altKeys.length; ai++) {
-          if (altKeys[ai] === "auto") continue;
-          try {
-            var altData = await fetchVodApi(q, altKeys[ai]);
-            if (altData && Array.isArray(altData.list) && altData.list.length > 0) {
-              rawList = altData.list;
-              state.pageCount = Math.max(1, Number(altData.pagecount || 1));
-              break;
-            }
-          } catch (e) {}
+      if (isMultiPageFilter) {
+        var basePg = (state.pg - 1) * 3 + 1;
+        var pageNums = [basePg, basePg + 1, basePg + 2];
+        var batch = await Promise.all(
+          pageNums.map(function (pNum) {
+            var qPart = "ac=detail&pg=" + encodeURIComponent(pNum) + (state.tid ? "&t=" + encodeURIComponent(state.tid) : "");
+            return fetchVodApi(qPart).catch(function () { return null; });
+          })
+        );
+        batch.forEach(function (res) {
+          if (res && Array.isArray(res.list)) {
+            rawList = rawList.concat(res.list);
+            rawPageCount = Math.max(rawPageCount, Number(res.pagecount || 1));
+          }
+        });
+        state.pageCount = Math.max(1, Math.ceil(rawPageCount / 3));
+      } else {
+        var q = "ac=detail&pg=" + encodeURIComponent(state.pg);
+        if (state.wd) {
+          q += "&wd=" + encodeURIComponent(state.wd);
+        } else if (state.tid) {
+          q += "&t=" + encodeURIComponent(state.tid);
+        }
+        var rawData = await fetchVodApi(q);
+        rawList = rawData.list || [];
+        state.pageCount = Math.max(1, Number(rawData.pagecount || 1));
+
+        if (state.wd && !rawList.length && state.sourceKey === "auto") {
+          var altKeys = getOrderedSourceKeys("").slice(0, 6);
+          for (var ai = 0; ai < altKeys.length; ai++) {
+            if (altKeys[ai] === "auto") continue;
+            try {
+              var altData = await fetchVodApi(q, altKeys[ai]);
+              if (altData && Array.isArray(altData.list) && altData.list.length > 0) {
+                rawList = altData.list;
+                state.pageCount = Math.max(1, Number(altData.pagecount || 1));
+                break;
+              }
+            } catch (e) {}
+          }
         }
       }
 
@@ -1625,8 +2315,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
       if (!filtered.length) {
         status.textContent = state.wd
-          ? "当前筛选条件下未匹配到「" + state.wd + "」，可尝试重置地区/年份或在右上角换源。"
-          : "本页无符合当前地区/年份筛选的片源，可翻下一页或放宽年份条件。";
+          ? "未找到与「" + state.wd + "」相关的片源，可尝试重置筛选或在右上角换源。"
+          : "当前页暂无匹配筛选条件的结果，可翻下一页或点击「重置筛选」。";
         if (state.pg < state.pageCount) {
           byId("pageLabel").textContent = "第 " + state.pg + " / " + state.pageCount + " 页";
           byId("prevPageBtn").disabled = state.pg <= 1;
@@ -1637,7 +2327,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       }
 
       status.textContent = "";
-      renderVodCards(filtered, false);
+      filtered.forEach(function (it) {
+        grid.appendChild(createPosterCard(it, { isDiscover: false, isGrid: true }));
+      });
       byId("pageLabel").textContent = "第 " + state.pg + " / " + state.pageCount + " 页";
       byId("prevPageBtn").disabled = state.pg <= 1;
       byId("nextPageBtn").disabled = state.pg >= state.pageCount;
@@ -1645,6 +2337,46 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     } catch (err2) {
       status.textContent = "加载失败（" + err2.message + "），可在右上角切换备用片源线路。";
     }
+  }
+
+  function updateNavbarScroll() {
+    var nav = byId("nfNav");
+    if (!nav) return;
+    var solid = state.view !== "home" || window.scrollY > 24;
+    nav.classList.toggle("scrolled", solid);
+  }
+
+  function navigateView(viewName, keepSubFilters) {
+    state.view = viewName;
+    state.pg = 1;
+    if (viewName !== "home" && viewName !== "live") {
+      state.previousBrowseView = viewName;
+    }
+    if (!keepSubFilters) {
+      state.wd = "";
+      byId("searchInput").value = "";
+      byId("searchBox").classList.remove("has-val");
+    }
+
+    var links = byId("navLinks").querySelectorAll(".nf-nav-link");
+    for (var i = 0; i < links.length; i++) {
+      links[i].classList.toggle("active", links[i].getAttribute("data-view") === viewName);
+    }
+
+    byId("homeView").classList.toggle("hidden", viewName !== "home");
+    byId("browseView").classList.toggle("hidden", viewName === "home" || viewName === "live");
+    byId("liveView").classList.toggle("hidden", viewName !== "live");
+    updateNavbarScroll();
+
+    if (viewName === "home") {
+      loadHomeView();
+    } else if (viewName === "live") {
+      loadLiveChannels();
+    } else {
+      if (viewName === "library") loadCategories();
+      loadBrowseGrid();
+    }
+    window.scrollTo(0, 0);
   }
 
   function getOrderedSourceKeys(preferredKey) {
@@ -1675,11 +2407,11 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
   function collectVodMatches(items, title, year) {
     if (!items || !items.length) return [];
-    var target = String(title || "").replace(/[\s：:·\-]/g, "").toLowerCase();
+    var target = String(title || "").replace(/[\\s：:·\\-]/g, "").toLowerCase();
     var scored = [];
     items.forEach(function (it) {
       var rawName = String(it.vod_name || "");
-      var cand = rawName.replace(/[\s：:·\-]/g, "").toLowerCase();
+      var cand = rawName.replace(/[\\s：:·\\-]/g, "").toLowerCase();
       var titleScore = 0;
       if (target && cand === target) titleScore = 100;
       else if (target && cand.indexOf(target) === 0) titleScore = 60;
@@ -1732,7 +2464,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     byId("episodeGrid").innerHTML = "";
     byId("vodDesc").textContent = "";
     byId("playerModal").classList.add("open");
-    resetPlayerHelper(false, "正在从健康片源中自动匹配播放地址与国语/原声版本...");
+    resetPlayerHelper(false, "正在从健康片源中自动匹配播放地址与国语 / 原声版本...");
 
     var keysToTry = getOrderedSourceKeys(preferredKey).slice(0, 6);
     var responses = await Promise.all(
@@ -2074,79 +2806,139 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       });
   }
 
-  function switchTab(mode) {
-    state.mode = mode;
-    byId("tabVod").classList.toggle("active", mode === "vod");
-    byId("tabLive").classList.toggle("active", mode === "live");
-    byId("vodView").classList.toggle("hidden", mode !== "vod");
-    byId("liveView").classList.toggle("hidden", mode !== "live");
-    byId("searchBox").classList.toggle("hidden", mode !== "vod");
-    byId("sourceSelect").classList.toggle("hidden", mode !== "vod");
-    if (mode === "live") loadLiveChannels();
-  }
-
-  byId("tabVod").addEventListener("click", function () { switchTab("vod"); });
-  byId("tabLive").addEventListener("click", function () { switchTab("live"); });
-
-  function bindPillGroup(containerId, attrName, stateKey, onChange) {
-    var box = byId(containerId);
-    if (!box) return;
-    box.addEventListener("click", function (e) {
-      var btn = e.target.closest("button[" + attrName + "]");
-      if (!btn) return;
-      var val = btn.getAttribute(attrName);
-      var all = box.querySelectorAll("button[" + attrName + "]");
-      for (var i = 0; i < all.length; i++) {
-        all[i].classList.toggle("active", all[i] === btn);
-      }
-      state[stateKey] = val;
-      state.pg = 1;
-      if (onChange) onChange(val);
-      loadVodGrid();
-    });
-  }
-
-  bindPillGroup("discoverTabs", "data-kind", "discoverKind", function (kind) {
-    state.wd = "";
-    byId("searchInput").value = "";
-    if (kind === "library") loadCategories();
+  window.addEventListener("scroll", updateNavbarScroll, { passive: true });
+  byId("brandHomeBtn").addEventListener("click", function () { navigateView("home"); });
+  byId("navLinks").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-view]");
+    if (!btn) return;
+    navigateView(btn.getAttribute("data-view"));
   });
-  bindPillGroup("kidsSubGroup", "data-kids-sub", "kidsSub");
-  bindPillGroup("streamingSubGroup", "data-stream-sub", "streamSub");
-  bindPillGroup("regionGroup", "data-region", "region");
-  bindPillGroup("yearGroup", "data-year", "year");
-  bindPillGroup("sortGroup", "data-sort", "sort");
 
-  if (byId("kidsQuickChips")) {
-    byId("kidsQuickChips").addEventListener("click", function (e) {
-      var btn = e.target.closest("button[data-quick]");
-      if (!btn) return;
-      var q = btn.getAttribute("data-quick") || "";
-      state.wd = q;
-      state.region = "all";
-      state.year = "all";
-      state.pg = 1;
-      byId("searchInput").value = q;
-      ["regionGroup", "yearGroup"].forEach(function (gid) {
-        var g = byId(gid);
-        if (!g) return;
-        var pills = g.querySelectorAll("button.mini-pill");
-        for (var i = 0; i < pills.length; i++) {
-          var v = pills[i].getAttribute("data-region") || pills[i].getAttribute("data-year");
-          pills[i].classList.toggle("active", v === "all");
-        }
-      });
-      loadVodGrid();
-    });
+  byId("heroPlayBtn").addEventListener("click", function () {
+    var item = state.heroSlides[state.heroIndex];
+    if (item) openHotCardAndResolve(item);
+  });
+  byId("heroInfoBtn").addEventListener("click", function () {
+    var item = state.heroSlides[state.heroIndex];
+    if (item) openHotCardAndResolve(item);
+  });
+
+  byId("searchToggleBtn").addEventListener("click", function () {
+    var box = byId("searchBox");
+    if (!box.classList.contains("open")) {
+      box.classList.add("open");
+      byId("searchInput").focus();
+    } else if (byId("searchInput").value.trim()) {
+      triggerSearch();
+    } else {
+      box.classList.remove("open");
+    }
+  });
+
+  function triggerSearch() {
+    var val = byId("searchInput").value.trim();
+    if (!val) {
+      if (state.wd) {
+        state.wd = "";
+        state.pg = 1;
+        loadBrowseGrid();
+      }
+      return;
+    }
+    state.wd = val;
+    state.pg = 1;
+    if (state.view === "home" || state.view === "live") {
+      navigateView(state.previousBrowseView || "library", true);
+    } else {
+      loadBrowseGrid();
+    }
   }
+
+  byId("searchInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") triggerSearch();
+  });
+  byId("searchInput").addEventListener("input", function (e) {
+    var val = e.target.value;
+    byId("searchBox").classList.toggle("has-val", Boolean(val));
+    if (!val && state.wd) {
+      state.wd = "";
+      state.pg = 1;
+      if (state.view !== "home" && state.view !== "live") loadBrowseGrid();
+    }
+  });
+  byId("searchClearBtn").addEventListener("click", function () {
+    byId("searchInput").value = "";
+    byId("searchBox").classList.remove("has-val");
+    if (state.wd) {
+      state.wd = "";
+      state.pg = 1;
+      loadBrowseGrid();
+    } else {
+      byId("searchBox").classList.remove("open");
+    }
+  });
 
   byId("sourceSelect").addEventListener("change", function (e) {
     state.sourceKey = e.target.value || "auto";
     state.tid = "";
     state.pg = 1;
     syncSourceSelects();
-    if (state.discoverKind === "library") loadCategories();
-    loadVodGrid();
+    if (state.view === "library") loadCategories();
+    if (state.view !== "home" && state.view !== "live") loadBrowseGrid();
+  });
+
+  byId("catSelect").addEventListener("change", function (e) {
+    state.tid = e.target.value || "";
+    state.pg = 1;
+    loadBrowseGrid();
+  });
+  byId("kidsSubSelect").addEventListener("change", function (e) {
+    state.kidsSub = e.target.value || "all";
+    state.pg = 1;
+    loadBrowseGrid();
+  });
+  byId("streamSubSelect").addEventListener("change", function (e) {
+    state.streamSub = e.target.value || "all";
+    state.pg = 1;
+    loadBrowseGrid();
+  });
+  byId("regionSelect").addEventListener("change", function (e) {
+    state.region = e.target.value || "all";
+    state.pg = 1;
+    loadBrowseGrid();
+  });
+  byId("yearSelect").addEventListener("change", function (e) {
+    state.year = e.target.value || "all";
+    state.pg = 1;
+    loadBrowseGrid();
+  });
+  byId("sortSelect").addEventListener("change", function (e) {
+    state.sort = e.target.value || "hot";
+    state.pg = 1;
+    loadBrowseGrid();
+  });
+  byId("resetFilterBtn").addEventListener("click", function () {
+    state.tid = "";
+    state.kidsSub = "all";
+    state.streamSub = "all";
+    state.region = "all";
+    state.year = "all";
+    state.sort = "hot";
+    state.pg = 1;
+    loadBrowseGrid();
+  });
+
+  byId("kidsQuickChips").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-quick]");
+    if (!btn) return;
+    var q = btn.getAttribute("data-quick") || "";
+    state.wd = q;
+    state.region = "all";
+    state.year = "all";
+    state.pg = 1;
+    byId("searchBox").classList.add("open", "has-val");
+    byId("searchInput").value = q;
+    loadBrowseGrid();
   });
 
   byId("modalSourceSelect").addEventListener("change", function (e) {
@@ -2161,33 +2953,11 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     }
   });
 
-  function triggerSearch() {
-    state.wd = byId("searchInput").value.trim();
-    state.pg = 1;
-    loadVodGrid();
-  }
-
-  byId("searchBtn").addEventListener("click", triggerSearch);
-  byId("searchInput").addEventListener("keydown", function (e) {
-    if (e.key === "Enter") triggerSearch();
-  });
-  byId("searchInput").addEventListener("input", function (e) {
-    if (!e.target.value && state.wd) {
-      state.wd = "";
-      state.pg = 1;
-      loadVodGrid();
-    }
-  });
-
   byId("prevPageBtn").addEventListener("click", function () {
-    if (state.pg > 1) { state.pg -= 1; loadVodGrid(); window.scrollTo(0, 0); }
+    if (state.pg > 1) { state.pg -= 1; loadBrowseGrid(); window.scrollTo(0, 0); }
   });
   byId("nextPageBtn").addEventListener("click", function () {
-    if (state.pg < state.pageCount) { state.pg += 1; loadVodGrid(); window.scrollTo(0, 0); }
-  });
-  byId("clearHistoryBtn").addEventListener("click", function () {
-    localStorage.removeItem(HISTORY_KEY);
-    renderHistory();
+    if (state.pg < state.pageCount) { state.pg += 1; loadBrowseGrid(); window.scrollTo(0, 0); }
   });
   byId("closeModalBtn").addEventListener("click", closeModal);
   byId("playerModal").addEventListener("click", function (e) {
@@ -2232,7 +3002,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
   syncSourceSelects();
   initSources();
-  loadVodGrid();
+  navigateView("home");
 })();
 </script>
 </body>
@@ -2807,7 +3577,7 @@ function extractRatingNum(item) {
 
 /**
  * Ranks MacCMS items by `"hot"` (recent-year boost + hits + score + recency),
- * `"latest"` (update time), or `"rating"` (score + hits).
+ * `"latest"` (update time), `"rating"` (score + hits), or `"year_desc"` (release year).
  */
 export function rankHotMacCmsItems(items, sortMode = "hot") {
   const arr = Array.isArray(items) ? items.slice() : [];
@@ -2832,6 +3602,12 @@ export function rankHotMacCmsItems(items, sortMode = "hot") {
       if (yb !== ya) return yb - ya;
       return hb - ha;
     }
+    if (mode === "year_desc") {
+      if (yb !== ya) return yb - ya;
+      if (rb !== ra) return rb - ra;
+      if (hb !== ha) return hb - ha;
+      return tb - ta;
+    }
 
     // Default "hot": prioritize recent airing years (2025/2026) combined with hits & score
     const recentA = ya >= 2026 ? 2 : ya >= 2025 ? 1 : 0;
@@ -2846,12 +3622,38 @@ export function rankHotMacCmsItems(items, sortMode = "hot") {
   return arr;
 }
 
+export function buildDoubanNewSearchUrl(tags, country = "", year = "all", sort = "hot", defaultSortToken = "T") {
+  const yf = String(year || "all").trim().toLowerCase();
+  let yearRange = "";
+  if (yf === "earlier") {
+    yearRange = "1980,2022";
+  } else if (/^\d{4}$/.test(yf)) {
+    yearRange = `${yf},${yf}`;
+  }
+  const s = String(sort || "hot").toLowerCase();
+  const sortToken =
+    s === "rating"
+      ? "S"
+      : s === "latest" || s === "year_desc"
+      ? "R"
+      : defaultSortToken;
+
+  let url = `https://movie.douban.com/j/new_search_subjects?sort=${sortToken}&range=0,10&tags=${encodeURIComponent(tags)}`;
+  if (country) {
+    url += `&countries=${encodeURIComponent(country)}`;
+  }
+  if (yearRange) {
+    url += `&year_range=${yearRange}`;
+  }
+  return `${url}&start=0`;
+}
+
 /**
  * Normalizes Douban Rexxar (`subject_collection_items`), `search_subjects`
  * (`subjects`), and `new_search_subjects` (`data`) JSON payloads into unified
  * Web Cinema card objects.
  */
-export function parseDoubanHotItems(payload, defaultRegionBucket = "other") {
+export function parseDoubanHotItems(payload, defaultRegionBucket = "other", defaultYear = "") {
   const obj = typeof payload === "string" ? JSON.parse(payload) : payload || {};
   const list = [];
 
@@ -2861,7 +3663,7 @@ export function parseDoubanHotItems(payload, defaultRegionBucket = "other") {
       if (!it || !it.title) continue;
       const subtitle = String(it.card_subtitle || "").trim();
       const yearMatch = /(19\d{2}|20\d{2})/.exec(subtitle);
-      const year = it.year ? String(it.year) : yearMatch ? yearMatch[1] : "";
+      const year = it.year ? String(it.year) : yearMatch ? yearMatch[1] : defaultYear || "";
       const detected = normalizeRegionBucket(subtitle, "");
       const region = detected !== "other" ? detected : defaultRegionBucket;
       const rawRating = it.rating && it.rating.value ? Number(it.rating.value) : 0;
@@ -2895,7 +3697,7 @@ export function parseDoubanHotItems(payload, defaultRegionBucket = "other") {
         id: String(it.id || `${i}`),
         title: String(it.title).trim(),
         cover: String(it.cover || ""),
-        year: "",
+        year: defaultYear || "",
         region,
         regionLabel: REGION_LABELS[region] || "其他",
         rating,
@@ -2919,7 +3721,7 @@ export function parseDoubanHotItems(payload, defaultRegionBucket = "other") {
         id: String(it.id || `${i}`),
         title: String(it.title).trim(),
         cover: String(it.cover || ""),
-        year: "",
+        year: defaultYear || "",
         region,
         regionLabel: REGION_LABELS[region] || "其他",
         rating,
@@ -2934,7 +3736,18 @@ export function parseDoubanHotItems(payload, defaultRegionBucket = "other") {
   return list;
 }
 
-function getDoubanSpecs(kind, region, sub = "all") {
+function countriesForRegion(region) {
+  if (region === "cn") return ["中国大陆"];
+  if (region === "hk_tw") return ["中国香港", "中国台湾"];
+  if (region === "jp_kr") return ["韩国", "日本"];
+  if (region === "west") return ["美国", "英国"];
+  return [""];
+}
+
+function getDoubanSpecs(kind, region, sub = "all", year = "all", sort = "hot") {
+  const defYear = /^\d{4}$/.test(String(year || "")) ? String(year) : "";
+  const isDefaultYearAndSort = (!year || year === "all") && (!sort || sort === "hot");
+
   if (kind === "kids") {
     if (sub === "phonics") {
       return [];
@@ -2942,110 +3755,92 @@ function getDoubanSpecs(kind, region, sub = "all") {
     if (sub === "cn") {
       return [
         {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&countries=%E4%B8%AD%E5%9B%BD%E5%A4%A7%E9%99%86&start=0",
+          url: buildDoubanNewSearchUrl("动画,儿童", "中国大陆", year, sort, "U"),
           defRegion: "cn",
+          defYear,
         },
       ];
     }
     if (sub === "en") {
       return [
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&countries=%E7%BE%8E%E5%9B%BD&start=0",
-          defRegion: "west",
-        },
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&countries=%E8%8B%B1%E5%9B%BD&start=0",
-          defRegion: "west",
-        },
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&countries=%E6%BE%B3%E5%A4%A7%E5%88%A9%E4%BA%9A&start=0",
-          defRegion: "west",
-        },
+        { url: buildDoubanNewSearchUrl("动画,儿童", "美国", year, sort, "U"), defRegion: "west", defYear },
+        { url: buildDoubanNewSearchUrl("动画,儿童", "英国", year, sort, "U"), defRegion: "west", defYear },
+        { url: buildDoubanNewSearchUrl("动画,儿童", "澳大利亚", year, sort, "U"), defRegion: "west", defYear },
       ];
     }
     if (sub === "disney") {
       return [
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E7%9A%AE%E5%85%8B%E6%96%AF&start=0",
-          defRegion: "west",
-        },
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E8%BF%AA%E5%A3%AB%E5%B0%BC&start=0",
-          defRegion: "west",
-        },
+        { url: buildDoubanNewSearchUrl("皮克斯", "", year, sort, "U"), defRegion: "west", defYear },
+        { url: buildDoubanNewSearchUrl("迪士尼", "", year, sort, "U"), defRegion: "west", defYear },
       ];
     }
     return [
-      {
-        url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&start=0",
-        defRegion: "other",
-      },
+      { url: buildDoubanNewSearchUrl("动画,儿童", "", year, sort, "U"), defRegion: "other", defYear },
     ];
   }
 
   if (kind === "streaming") {
     if (sub === "netflix") {
       return [
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Netflix&start=0",
-          defRegion: "west",
-        },
+        { url: buildDoubanNewSearchUrl("Netflix", "", year, sort, "T"), defRegion: "west", defYear },
       ];
     }
     if (sub === "disney") {
       return [
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Disney%2B&start=0",
-          defRegion: "west",
-        },
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=%E8%BF%AA%E5%A3%AB%E5%B0%BC&start=0",
-          defRegion: "west",
-        },
+        { url: buildDoubanNewSearchUrl("Disney+", "", year, sort, "T"), defRegion: "west", defYear },
+        { url: buildDoubanNewSearchUrl("迪士尼", "", year, sort, "T"), defRegion: "west", defYear },
       ];
     }
     if (sub === "hbo") {
       return [
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=HBO&start=0",
-          defRegion: "west",
-        },
+        { url: buildDoubanNewSearchUrl("HBO", "", year, sort, "T"), defRegion: "west", defYear },
       ];
     }
     if (sub === "appletv") {
       return [
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Apple%20TV%2B&start=0",
-          defRegion: "west",
-        },
+        { url: buildDoubanNewSearchUrl("Apple TV+", "", year, sort, "T"), defRegion: "west", defYear },
       ];
     }
     if (sub === "other_stream") {
       return [
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Amazon&start=0",
-          defRegion: "west",
-        },
-        {
-          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=BBC&start=0",
-          defRegion: "west",
-        },
+        { url: buildDoubanNewSearchUrl("Amazon", "", year, sort, "T"), defRegion: "west", defYear },
+        { url: buildDoubanNewSearchUrl("BBC", "", year, sort, "T"), defRegion: "west", defYear },
+      ];
+    }
+    if (!isDefaultYearAndSort) {
+      return [
+        { url: buildDoubanNewSearchUrl("Netflix", "", year, sort, "T"), defRegion: "west", defYear },
+        { url: buildDoubanNewSearchUrl("Disney+", "", year, sort, "T"), defRegion: "west", defYear },
+        { url: buildDoubanNewSearchUrl("HBO", "", year, sort, "T"), defRegion: "west", defYear },
       ];
     }
     return [
       {
         url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_american/items?start=0&count=40",
         defRegion: "west",
+        defYear: "",
       },
-      {
-        url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Netflix&start=0",
-        defRegion: "west",
-      },
-      {
-        url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Disney%2B&start=0",
-        defRegion: "west",
-      },
+      { url: buildDoubanNewSearchUrl("Netflix", "", year, sort, "T"), defRegion: "west", defYear },
+      { url: buildDoubanNewSearchUrl("Disney+", "", year, sort, "T"), defRegion: "west", defYear },
     ];
+  }
+
+  // Whenever user picks a specific year OR non-default sort, query Douban new_search_subjects natively!
+  if (!isDefaultYearAndSort) {
+    const baseTag =
+      kind === "movie"
+        ? "电影"
+        : kind === "variety"
+        ? "综艺"
+        : kind === "anime"
+        ? "动画"
+        : "电视剧";
+    const rBucket = region === "all" ? "other" : region;
+    return countriesForRegion(region).map((country) => ({
+      url: buildDoubanNewSearchUrl(baseTag, country, year, sort, "T"),
+      defRegion: rBucket,
+      defYear,
+    }));
   }
 
   if (kind === "movie") {
@@ -3053,7 +3848,10 @@ function getDoubanSpecs(kind, region, sub = "all") {
       return [{ url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E5%8D%8E%E8%AF%AD&sort=recommend&page_limit=50&page_start=0", defRegion: "cn" }];
     }
     if (region === "hk_tw") {
-      return [{ url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E5%8D%8E%E8%AF%AD&sort=recommend&page_limit=50&page_start=0", defRegion: "other" }];
+      return [
+        { url: buildDoubanNewSearchUrl("电影", "中国香港", year, sort, "T"), defRegion: "hk_tw", defYear },
+        { url: buildDoubanNewSearchUrl("电影", "中国台湾", year, sort, "T"), defRegion: "hk_tw", defYear },
+      ];
     }
     if (region === "jp_kr") {
       return [
@@ -3097,15 +3895,15 @@ function getDoubanSpecs(kind, region, sub = "all") {
   return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_hot/items?start=0&count=50", defRegion: "other" }];
 }
 
-async function fetchDoubanHotPool(kind, region, sub = "all") {
-  const cacheKey = `${kind}:${region}:${sub}`;
+async function fetchDoubanHotPool(kind, region, sub = "all", year = "all", sort = "hot") {
+  const cacheKey = `${kind}:${region}:${sub}:${year}:${sort}`;
   const now = Date.now();
   const hit = hotDiscoverCache.get(cacheKey);
   if (hit && now < hit.expiresAt) {
     return hit.items;
   }
 
-  const specs = getDoubanSpecs(kind, region, sub);
+  const specs = getDoubanSpecs(kind, region, sub, year, sort);
   if (!specs.length) {
     return [];
   }
@@ -3135,7 +3933,7 @@ async function fetchDoubanHotPool(kind, region, sub = "all") {
     );
     if (!resp.ok) continue;
     const data = await resp.json();
-    const parsed = parseDoubanHotItems(data, spec.defRegion);
+    const parsed = parseDoubanHotItems(data, spec.defRegion, spec.defYear || "");
     for (let j = 0; j < parsed.length; j++) {
       const item = parsed[j];
       const normTitle = item.title.toLowerCase();
@@ -3499,18 +4297,17 @@ export default {
       const region = ["all", "cn", "hk_tw", "jp_kr", "west"].includes(query.region) ? query.region : "all";
       const sub = String(query.sub || "all").trim().toLowerCase() || "all";
       const year = query.year || "all";
-      const sort = ["hot", "latest", "rating"].includes(query.sort) ? query.sort : "hot";
+      const sort = ["hot", "latest", "rating", "year_desc"].includes(query.sort) ? query.sort : "hot";
       const pg = Math.max(1, Number(query.pg || 1));
       const pageSize = 20;
 
-      const skipDouban =
-        (kind === "kids" && sub === "phonics") ||
-        ((kind === "kids" || kind === "streaming") && year !== "all");
+      const skipDouban = kind === "kids" && sub === "phonics";
 
       if (!skipDouban) {
         try {
-          const doubanPool = await fetchDoubanHotPool(kind, region, sub);
+          const doubanPool = await fetchDoubanHotPool(kind, region, sub, year, sort);
           let filtered = doubanPool.filter((it) => {
+            if (kind === "kids" && KIDS_UNSAFE_TITLE_RE.test(it.title || "")) return false;
             if (kind !== "kids" && kind !== "streaming" && region !== "all" && it.region !== region) {
               return false;
             }
@@ -3521,7 +4318,7 @@ export default {
           if (filtered.length > 0) {
             if (sort === "rating") {
               filtered = filtered.slice().sort((a, b) => (Number(b.rating || 0) - Number(a.rating || 0)) || (a.hotRank - b.hotRank));
-            } else if (sort === "latest") {
+            } else if (sort === "latest" || sort === "year_desc") {
               filtered = filtered.slice().sort((a, b) => (Number(b.year || 0) - Number(a.year || 0)) || (a.hotRank - b.hotRank));
             }
             const startIdx = (pg - 1) * pageSize;
