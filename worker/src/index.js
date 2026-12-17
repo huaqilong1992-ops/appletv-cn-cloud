@@ -4140,6 +4140,7 @@ async function fetchDoubanHotPool(kind, region, sub = "all", year = "all", sort 
       pageInChunk: 0,
       pagesPerChunk: 1,
       anyBatchFull: false,
+      allOk: true,
       fallbackContinues: Boolean(plan.fallbackContinues),
     };
   }
@@ -4154,6 +4155,7 @@ async function fetchDoubanHotPool(kind, region, sub = "all", year = "all", sort 
       pageInChunk: 0,
       pagesPerChunk: 1,
       anyBatchFull: hit.anyBatchFull,
+      allOk: true,
       fallbackContinues: Boolean(plan.fallbackContinues),
     };
   }
@@ -4166,7 +4168,7 @@ async function fetchDoubanHotPool(kind, region, sub = "all", year = "all", sort 
     const spec = plan.specs[i];
     let res = await fetchDoubanSpecOnce(spec);
     if (!res.ok || res.parsed.length === 0) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      await new Promise((resolve) => setTimeout(resolve, 550));
       res = await fetchDoubanSpecOnce(spec);
     }
     batchResults.push(res);
@@ -4190,6 +4192,8 @@ async function fetchDoubanHotPool(kind, region, sub = "all", year = "all", sort 
     return false;
   });
 
+  const allOk = batchResults.every((b) => b.ok);
+
   if (merged.length > 0) {
     hotDiscoverCache.set(cacheKey, { expiresAt: now + DOUBAN_HOT_CACHE_TTL_MS, items: merged, anyBatchFull });
   }
@@ -4198,6 +4202,7 @@ async function fetchDoubanHotPool(kind, region, sub = "all", year = "all", sort 
     pageInChunk: 0,
     pagesPerChunk: 1,
     anyBatchFull,
+    allOk,
     fallbackContinues: Boolean(plan.fallbackContinues),
   };
 }
@@ -4615,7 +4620,7 @@ export default {
             .slice(startIdx, startIdx + pageSize)
             .map((it) => Object.assign({}, it, { cover: proxifyImageUrl(it.cover, basePrefix) }));
 
-          if (pageItems.length > 0 || (pg > 1 && pool.items.length === 0)) {
+          if (pageItems.length > 0 || (pg > 1 && pool.allOk && pool.items.length === 0)) {
             const hasMore =
               pg < 30 &&
               pageItems.length > 0 &&
