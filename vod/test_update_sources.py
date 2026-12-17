@@ -84,7 +84,8 @@ class TestVodUpdateSources(unittest.TestCase):
             if "json-site" in url and "ac=list" in url:
                 return 200, json.dumps({"list": [{"vod_id": 1}]})
             if "json-site" in url and "ac=detail" in url:
-                return 200, json.dumps({"list": [{"vod_play_url": "HD$https://cdn.example.com/1.m3u8"}]})
+                # Escaped forward slashes as returned by real PHP json_encode()
+                return 200, '{"list":[{"vod_play_url":"HD$https:\\/\\/cdn.example.com\\/1.m3u8"}]}'
             if "xml-site" in url and "/at/xml" in url and "ac=list" in url:
                 return 200, "<rss><list><video><id>1</id></video></list></rss>"
             if "xml-site" in url and "/at/xml" in url and "ac=detail" in url:

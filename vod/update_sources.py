@@ -183,21 +183,29 @@ def _append_query(url, query_str):
 
 
 def _extract_first_m3u8_url(detail_body):
-    m = re.search(r"https?://[^\s\"'<>\]$#\\]+?\.m3u8(?:\?[^\s\"'<>\]$#\\]*)?", detail_body, re.IGNORECASE)
-    if not m:
-        return ""
-    return m.group(0).replace("\\/", "/")
+    unescaped = str(detail_body or "").replace("\\/", "/")
+    m = re.search(r"https?://[^\s\"'<>\]$#]+?\.m3u8(?:\?[^\s\"'<>\]$#]*)?", unescaped, re.IGNORECASE)
+    return m.group(0) if m else ""
 
 
-def _verify_sample_m3u8_playable(detail_body, timeout_seconds, get_fn):
+def _probe_sample_m3u8(detail_body, timeout_seconds, get_fn):
+    """Probes one sample .m3u8 URL; distinguishes hard 404/NXDOMAIN from WAF 403/timeout."""
     sample_url = _extract_first_m3u8_url(detail_body)
     if not sample_url:
-        return False
+        return "missing"
     try:
         code, body = get_fn(sample_url, timeout_seconds)
-        return 200 <= code < 300 and body.lstrip().startswith("#EXTM3U")
+        if 200 <= code < 300 and body.lstrip().startswith("#EXTM3U"):
+            return "verified"
+        if code in (404, 410):
+            return "dead"
+        return "unverified"
+    except urllib.error.HTTPError as err:
+        if err.code in (404, 410):
+            return "dead"
+        return "unverified"
     except Exception:
-        return False
+        return "unverified"
 
 
 def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=None):
@@ -220,15 +228,22 @@ def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=Non
                 return {"ok": False, "reason": "adult_content_site_blocked"}
             lst = parsed.get("list")
             if isinstance(lst, list) and len(lst) > 0:
+                m3u8_status = "skipped"
                 if require_m3u8:
                     detail_url = _append_query(base_api, "ac=detail&pg=1")
                     d_code, d_body = get_fn(detail_url, timeout_seconds)
                     if not (200 <= d_code < 300 and ".m3u8" in d_body.lower()):
                         return {"ok": False, "reason": "no_m3u8_in_json_detail"}
-                    if not _verify_sample_m3u8_playable(d_body, timeout_seconds, get_fn):
-                        return {"ok": False, "reason": "sample_m3u8_unplayable"}
+                    m3u8_status = _probe_sample_m3u8(d_body, timeout_seconds, get_fn)
+                    if m3u8_status in ("missing", "dead"):
+                        return {"ok": False, "reason": f"sample_m3u8_{m3u8_status}"}
                 latency_ms = int((time.monotonic() - start) * 1000)
-                return {"ok": True, "format": "json", "latency_ms": latency_ms}
+                return {
+                    "ok": True,
+                    "format": "json",
+                    "m3u8_verified": m3u8_status == "verified",
+                    "latency_ms": latency_ms,
+                }
     except Exception:
         pass
 
@@ -241,15 +256,22 @@ def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=Non
             xml_classes = re.findall(r"<ty\b[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?</ty>", body, re.IGNORECASE)
             if _is_adult_site_classes([c.strip() for c in xml_classes]):
                 return {"ok": False, "reason": "adult_content_site_blocked"}
+            m3u8_status = "skipped"
             if require_m3u8:
                 detail_url = _append_query(xml_base, "ac=detail&pg=1")
                 d_code, d_body = get_fn(detail_url, timeout_seconds)
                 if not (200 <= d_code < 300 and ".m3u8" in d_body.lower()):
                     return {"ok": False, "reason": "no_m3u8_in_xml_detail"}
-                if not _verify_sample_m3u8_playable(d_body, timeout_seconds, get_fn):
-                    return {"ok": False, "reason": "sample_m3u8_unplayable"}
+                m3u8_status = _probe_sample_m3u8(d_body, timeout_seconds, get_fn)
+                if m3u8_status in ("missing", "dead"):
+                    return {"ok": False, "reason": f"sample_m3u8_{m3u8_status}"}
             latency_ms = int((time.monotonic() - start) * 1000)
-            return {"ok": True, "format": "xml", "latency_ms": latency_ms}
+            return {
+                "ok": True,
+                "format": "xml",
+                "m3u8_verified": m3u8_status == "verified",
+                "latency_ms": latency_ms,
+            }
     except Exception as exc:
         return {"ok": False, "reason": str(exc)}
 
@@ -312,13 +334,14 @@ def build_healthy_sources(raw_items, config, probe_fn=None, enable_probe=True):
                         "top": False,
                         "search": True,
                         "note": f"实测可用 ({res.get('latency_ms', 0)}ms) · 直连去切片广告",
+                        "m3u8_verified": bool(res.get("m3u8_verified", False)),
                         "latency_ms": int(res.get("latency_ms", 9999)),
                     }
                 )
             else:
                 failed.append({"title": cand["title"], "api": cand["api"], "reason": res.get("reason", "unknown")})
 
-    healthy.sort(key=lambda s: (s["latency_ms"], s["key"]))
+    healthy.sort(key=lambda s: (0 if s.get("m3u8_verified") else 1, s["latency_ms"], s["key"]))
     capped = healthy[:max_sources]
     if capped:
         capped[0]["top"] = True
