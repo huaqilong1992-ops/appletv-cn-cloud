@@ -2,6 +2,10 @@
   "registries": [
     {
       "type": "lunatv",
+      "url": "https://raw.githubusercontent.com/hafrey1/LunaTV-config/main/LunaTV-config.json"
+    },
+    {
+      "type": "lunatv",
       "url": "https://raw.githubusercontent.com/hafrey1/LunaTV-config/main/jingjian.json"
     },
     {
@@ -9,11 +13,21 @@
       "url": "https://raw.githubusercontent.com/qoli/syncnext-api/main/sources.json"
     }
   ],
+  "preferred_hosts": [
+    "api.wujinapi.me",
+    "api.ffzyapi.com",
+    "caiji.moduapi.cc",
+    "cj.lzcaiji.com",
+    "cj.rycjapi.com",
+    "m3u8.apiyhzy.com",
+    "ikunzyapi.com",
+    "www.mdzyapi.com"
+  ],
   "blocklist_regex": "🔞|18\\+|成人|伦理|福利|写真|里番|色|AV|探探|森林|奥斯卡|影库|草榴|麻豆|抖阴|老鸭|丝袜|女优|黄|155|jkun|玉兔|淫|蜜桃|香蕉|杏吧|丝瓜|乐播|大地|老湿|辣椒|桃花|精东|天美|星空|糖心|91|羞羞|大奶|性爱|偷拍|无码|有码",
   "probe": {
-    "timeout_seconds": 6,
-    "max_workers": 12,
-    "max_sources": 8,
+    "timeout_seconds": 8,
+    "max_workers": 14,
+    "max_sources": 12,
     "require_m3u8": true
   }
 }

@@ -281,6 +281,7 @@ def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=Non
 def build_healthy_sources(raw_items, config, probe_fn=None, enable_probe=True):
     """Filters, deduplicates, probes, ranks, and caps healthy VOD sources."""
     block_regex = config.get("blocklist_regex", "")
+    preferred_hosts = {str(h).strip().lower() for h in config.get("preferred_hosts", []) if h}
     probe_cfg = config.get("probe", {})
     timeout_seconds = float(probe_cfg.get("timeout_seconds", 6))
     max_workers = int(probe_cfg.get("max_workers", 12))
@@ -323,6 +324,13 @@ def build_healthy_sources(raw_items, config, probe_fn=None, enable_probe=True):
             except Exception as exc:
                 res = {"ok": False, "reason": str(exc)}
             if res.get("ok"):
+                host = (urllib.parse.urlsplit(cand["api"]).hostname or "").lower()
+                is_preferred = host in preferred_hosts
+                note = f"实测可用 ({res.get('latency_ms', 0)}ms) · 直连去切片广告"
+                if host == "api.wujinapi.me":
+                    note += " · 含Netflix/儿童儿歌/欧美动漫"
+                elif host in ("api.ffzyapi.com", "caiji.moduapi.cc"):
+                    note += " · 含中英动画/海外剧"
                 healthy.append(
                     {
                         "key": cand["key"],
@@ -333,15 +341,25 @@ def build_healthy_sources(raw_items, config, probe_fn=None, enable_probe=True):
                         "format": res.get("format", "json"),
                         "top": False,
                         "search": True,
-                        "note": f"实测可用 ({res.get('latency_ms', 0)}ms) · 直连去切片广告",
+                        "note": note,
                         "m3u8_verified": bool(res.get("m3u8_verified", False)),
                         "latency_ms": int(res.get("latency_ms", 9999)),
+                        "_preferred": is_preferred,
                     }
                 )
             else:
                 failed.append({"title": cand["title"], "api": cand["api"], "reason": res.get("reason", "unknown")})
 
-    healthy.sort(key=lambda s: (0 if s.get("m3u8_verified") else 1, s["latency_ms"], s["key"]))
+    healthy.sort(
+        key=lambda s: (
+            0 if s.get("m3u8_verified") else 1,
+            0 if s.get("_preferred") else 1,
+            s["latency_ms"],
+            s["key"],
+        )
+    )
+    for item in healthy:
+        item.pop("_preferred", None)
     capped = healthy[:max_sources]
     if capped:
         capped[0]["top"] = True

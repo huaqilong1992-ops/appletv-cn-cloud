@@ -126,6 +126,25 @@ class TestVodUpdateSources(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertEqual(res["reason"], "adult_content_site_blocked")
 
+    def test_preferred_hosts_ranking(self):
+        raw = [
+            {"name": "普通快速源", "api": "https://fast-other.example.com/api.php/provide/vod", "registry": "lunatv"},
+            {"name": "无尽资源", "api": "https://api.wujinapi.me/api.php/provide/vod", "registry": "lunatv"},
+        ]
+
+        def fake_probe(api):
+            if "wujinapi.me" in api:
+                return {"ok": True, "format": "json", "m3u8_verified": True, "latency_ms": 950}
+            return {"ok": True, "format": "json", "m3u8_verified": True, "latency_ms": 120}
+
+        healthy, _failed, _stats = update_sources.build_healthy_sources(
+            raw, self.config, probe_fn=fake_probe, enable_probe=True
+        )
+        self.assertEqual(len(healthy), 2)
+        self.assertEqual(healthy[0]["title"], "无尽资源")
+        self.assertIn("Netflix", healthy[0]["note"])
+        self.assertNotIn("_preferred", healthy[0])
+
 
 if __name__ == "__main__":
     unittest.main()

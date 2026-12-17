@@ -272,6 +272,17 @@ assert(syncSources[0].name === "AutoPrimary" && syncSources[0].Top === true, "Fi
 assert(syncSources[0].api === origin + "/t/" + token + "/vod/auto/api.php/provide/vod/at/xml", "AutoPrimary API URL mismatch");
 assert(syncSources[0].api.indexOf("?") === -1, "Syncnext API URL must NOT contain query '?' so Syncnext can append ?ac=...");
 
+var twelveSources = [];
+for (var si = 1; si <= 12; si++) {
+  twelveSources.push({ key: "src" + si, id: "id-" + si, title: "源" + si, name: "Src" + si, api: "https://s" + si + ".example.com/vod" });
+}
+var cappedSync = buildSyncnextSources(twelveSources, origin, token);
+assert(cappedSync.length === 11, "buildSyncnextSources must return AutoPrimary + 10 sources when given 12");
+
+assert(isCategoryBlocked("儿童儿歌") === false, "儿童儿歌 must not be blocked");
+assert(isCategoryBlocked("Netflix自制剧") === false, "Netflix自制剧 must not be blocked");
+assert(isCategoryBlocked("擦边短剧") === true, "擦边短剧 must be blocked");
+
 var fwdManifest = buildForwardManifest(origin, token);
 assert(fwdManifest.widgets.length === 1 && fwdManifest.widgets[0].url === origin + "/t/" + token + "/forward/vod-widget.js", "Forward manifest widget URL mismatch");
 
@@ -285,19 +296,25 @@ assert(webHtml.indexOf(origin + "/t/" + token) !== -1, "Web player must embed pa
 assert(webHtml.indexOf("/iptv/iplaytv.m3u") !== -1 && webHtml.indexOf("hls.min.js") !== -1, "Web player missing IPTV or hls.js fallback");
 assert(
   webHtml.indexOf("最近热播剧") !== -1 &&
+  webHtml.indexOf("全部片源") !== -1 &&
+  webHtml.indexOf("儿童动画") !== -1 &&
+  webHtml.indexOf("奈飞 / 迪士尼 / 海外") !== -1 &&
+  webHtml.indexOf("英文儿歌与拼读") !== -1 &&
+  webHtml.indexOf("Disney+ 迪士尼") !== -1 &&
+  webHtml.indexOf("versionGrid") !== -1 &&
   webHtml.indexOf("港澳台") !== -1 &&
   webHtml.indexOf("日韩") !== -1 &&
   webHtml.indexOf("欧美") !== -1 &&
   webHtml.indexOf('referrerpolicy="no-referrer"') !== -1 &&
   webHtml.indexOf("apple-mobile-web-app-capable") !== -1 &&
   webHtml.indexOf("white-space: nowrap") !== -1,
-  "Web player missing hot discover / region / year / mobile PWA / nowrap controls"
+  "Web player missing library / kids / streaming / version switcher / mobile PWA controls"
 );
 var scriptOpen = webHtml.indexOf("<script>");
 var scriptClose = webHtml.lastIndexOf("</" + "script>");
 assert(scriptOpen !== -1 && scriptClose > scriptOpen, "Missing inline script block in Web player");
 var inlineJs = webHtml.slice(scriptOpen + 8, scriptClose);
-assert(inlineJs.indexOf("proxifyCover") !== -1 && inlineJs.indexOf("img-failed") !== -1, "Inline script missing proxifyCover or img-failed");
+assert(inlineJs.indexOf("proxifyCover") !== -1 && inlineJs.indexOf("collectVodMatches") !== -1 && inlineJs.indexOf("img-failed") !== -1, "Inline script missing required helpers");
 // Validate browser JS parses cleanly with zero syntax errors
 new Function(inlineJs);
 
@@ -349,6 +366,20 @@ var doubanParsed = parseDoubanHotItems({
 });
 assert(doubanParsed.length === 2 && doubanParsed[0].region === "cn" && doubanParsed[0].year === "2026" && doubanParsed[0].rating === "8.6", "Douban Rexxar item parsing failed");
 assert(doubanParsed[1].region === "west" && doubanParsed[1].year === "2025", "Douban second item region/year mismatch");
+
+var doubanNewSearch = parseDoubanHotItems({
+  data: [
+    { id: "26817136", title: "疯狂动物城2", rate: "8.3", cover: "https://img3.doubanio.com/z2.jpg", directors: ["杰拉德"], casts: ["金妮弗", "杰森"] }
+  ]
+}, "west");
+assert(
+  doubanNewSearch.length === 1 &&
+  doubanNewSearch[0].title === "疯狂动物城2" &&
+  doubanNewSearch[0].region === "west" &&
+  doubanNewSearch[0].rating === "8.3" &&
+  doubanNewSearch[0].subtitle.indexOf("杰拉德") !== -1,
+  "Douban new_search_subjects data array parsing failed"
+);
 
 "ALL WORKER JS TESTS PASSED";
 """

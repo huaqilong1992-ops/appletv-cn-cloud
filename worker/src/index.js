@@ -19,7 +19,7 @@
  */
 
 export const DEFAULT_BLOCKED_CATEGORY_REGEX =
-  "伦理|福利|写真|里番|解说|预告|短剧|资讯|成人|情色|午夜|18\\+|AV|理论|三级|主播|女优";
+  "伦理|福利|写真|里番|解说|预告|短剧|资讯|成人|情色|午夜|18\\+|AV|理论|三级|主播|女优|擦边|爽剧|言情总裁|重生民国|穿越年代|AI漫剧";
 
 export const DEFAULT_ALLOWED_GROUPS = [
   "电影",
@@ -352,7 +352,7 @@ export function isCategoryBlocked(name, regex) {
 /**
  * Generates Syncnext-compatible source entries.
  * Always pins `AutoPrimary` (`/vod/auto/...`) first for real-time failover,
- * followed by up to 5 individual healthy sources for global search & fallback.
+ * followed by up to 10 individual healthy sources for global search & fallback.
  */
 export function buildSyncnextSources(sources, workerOrigin, token = "") {
   const basePrefix = buildBasePrefix(workerOrigin, token);
@@ -367,7 +367,7 @@ export function buildSyncnextSources(sources, workerOrigin, token = "") {
     api: `${basePrefix}/vod/auto/api.php/provide/vod/at/xml`,
   };
 
-  const individual = (sources || []).slice(0, 5).map((src) => ({
+  const individual = (sources || []).slice(0, 10).map((src) => ({
     id: src.id,
     Top: false,
     note: src.note || "直连去广告",
@@ -404,7 +404,7 @@ export function buildForwardManifest(workerOrigin, token = "") {
 export function buildForwardWidgetJs(sources, workerOrigin, token = "") {
   const basePrefix = buildBasePrefix(workerOrigin, token);
   const sourceOptions = [{ title: "智能主力源（自动防断线）", value: "auto" }].concat(
-    (sources || []).slice(0, 5).map((s) => ({ title: s.title, value: s.key }))
+    (sources || []).slice(0, 10).map((s) => ({ title: s.title, value: s.key }))
   );
 
   return `var WidgetMetadata = {
@@ -1092,10 +1092,12 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
     <div class="pills" id="discoverTabs">
       <button class="pill active" data-kind="tv" type="button">最近热播剧</button>
+      <button class="pill" data-kind="library" type="button">全部片源</button>
+      <button class="pill" data-kind="kids" type="button">儿童动画</button>
+      <button class="pill" data-kind="streaming" type="button">奈飞 / 迪士尼 / 海外</button>
       <button class="pill" data-kind="movie" type="button">热门电影</button>
       <button class="pill" data-kind="variety" type="button">热门综艺</button>
       <button class="pill" data-kind="anime" type="button">热门动漫</button>
-      <button class="pill" data-kind="library" type="button">片源最新入库</button>
     </div>
 
     <div class="filter-panel" id="filterPanel">
@@ -1121,6 +1123,47 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         <button class="mini-pill active" data-sort="hot" type="button">最近热播</button>
         <button class="mini-pill" data-sort="latest" type="button">最新更新</button>
         <button class="mini-pill" data-sort="rating" type="button">评分优先</button>
+      </div>
+    </div>
+
+    <div class="filter-panel hidden" id="kidsPanel">
+      <div class="filter-group" id="kidsSubGroup" style="width:100%;">
+        <span class="filter-label">儿童专题</span>
+        <button class="mini-pill active" data-kids-sub="all" type="button">全部儿童</button>
+        <button class="mini-pill" data-kids-sub="cn" type="button">中文动画</button>
+        <button class="mini-pill" data-kids-sub="en" type="button">英文原声</button>
+        <button class="mini-pill" data-kids-sub="disney" type="button">迪士尼·皮克斯</button>
+        <button class="mini-pill" data-kids-sub="phonics" type="button">英文儿歌与拼读</button>
+      </div>
+      <div class="filter-group" id="kidsQuickChips" style="width:100%;">
+        <span class="filter-label">中英双语片单</span>
+        <button class="mini-pill" data-quick="布鲁伊" type="button">布鲁伊 Bluey</button>
+        <button class="mini-pill" data-quick="小猪佩奇" type="button">小猪佩奇 Peppa</button>
+        <button class="mini-pill" data-quick="汪汪队立大功" type="button">汪汪队</button>
+        <button class="mini-pill" data-quick="海底小纵队" type="button">海底小纵队</button>
+        <button class="mini-pill" data-quick="小羊肖恩" type="button">小羊肖恩</button>
+        <button class="mini-pill" data-quick="海绵宝宝" type="button">海绵宝宝</button>
+        <button class="mini-pill" data-quick="猫和老鼠" type="button">猫和老鼠</button>
+        <button class="mini-pill" data-quick="熊出没" type="button">熊出没</button>
+        <button class="mini-pill" data-quick="喜羊羊与灰太狼" type="button">喜羊羊</button>
+        <button class="mini-pill" data-quick="超级飞侠" type="button">超级飞侠</button>
+        <button class="mini-pill" data-quick="大耳朵图图" type="button">大耳朵图图</button>
+        <button class="mini-pill" data-quick="冰雪奇缘" type="button">冰雪奇缘</button>
+        <button class="mini-pill" data-quick="疯狂动物城" type="button">疯狂动物城</button>
+        <button class="mini-pill" data-quick="English Singsing" type="button">English Singsing</button>
+        <button class="mini-pill" data-quick="Dave and Ava" type="button">Dave and Ava</button>
+      </div>
+    </div>
+
+    <div class="filter-panel hidden" id="streamingPanel">
+      <div class="filter-group" id="streamingSubGroup" style="width:100%;">
+        <span class="filter-label">海外平台</span>
+        <button class="mini-pill active" data-stream-sub="all" type="button">全部海外</button>
+        <button class="mini-pill" data-stream-sub="netflix" type="button">Netflix 奈飞</button>
+        <button class="mini-pill" data-stream-sub="disney" type="button">Disney+ 迪士尼</button>
+        <button class="mini-pill" data-stream-sub="hbo" type="button">HBO / Max</button>
+        <button class="mini-pill" data-stream-sub="appletv" type="button">Apple TV+</button>
+        <button class="mini-pill" data-stream-sub="other_stream" type="button">Amazon / BBC</button>
       </div>
     </div>
 
@@ -1170,6 +1213,10 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       </div>
     </div>
     <div class="modal-body">
+      <div id="versionSection" class="hidden" style="margin-bottom:12px;">
+        <div style="font-size:13px;color:var(--muted);">版本 / 配音 / 季数切换</div>
+        <div class="ep-grid" id="versionGrid" style="max-height:96px;"></div>
+      </div>
       <div style="font-size:13px;color:var(--muted);" id="episodeHeader">选集</div>
       <div class="ep-grid" id="episodeGrid"></div>
       <div class="vod-desc" id="vodDesc"></div>
@@ -1187,6 +1234,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   var state = {
     mode: "vod",
     discoverKind: "tv",
+    kidsSub: "all",
+    streamSub: "all",
     region: "all",
     year: "all",
     sort: "hot",
@@ -1203,6 +1252,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     currentStreamUrl: "",
     currentVodItem: null,
     currentSearchTitle: "",
+    currentVersions: [],
     currentEpisodes: [],
     currentEpisodeIdx: 0
   };
@@ -1406,6 +1456,17 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     } catch (e) {}
   }
 
+  function updateFilterVisibility() {
+    var isSearching = Boolean(state.wd);
+    var isKids = !isSearching && state.discoverKind === "kids";
+    var isStreaming = !isSearching && state.discoverKind === "streaming";
+    var isLibrary = !isSearching && state.discoverKind === "library";
+    if (byId("filterPanel")) byId("filterPanel").classList.toggle("hidden", isKids || isStreaming);
+    if (byId("kidsPanel")) byId("kidsPanel").classList.toggle("hidden", !isKids);
+    if (byId("streamingPanel")) byId("streamingPanel").classList.toggle("hidden", !isStreaming);
+    if (byId("categoryPills")) byId("categoryPills").classList.toggle("hidden", !isLibrary);
+  }
+
   async function loadCategories() {
     try {
       var data = await fetchVodApi("ac=list&pg=1");
@@ -1414,7 +1475,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       var allBtn = document.createElement("button");
       allBtn.type = "button";
       allBtn.className = "pill" + (state.tid === "" ? " active" : "");
-      allBtn.textContent = "全部入库";
+      allBtn.textContent = "全部片源";
       allBtn.addEventListener("click", function () {
         state.tid = "";
         state.wd = "";
@@ -1485,20 +1546,23 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     var grid = byId("vodGrid");
     var status = byId("vodStatus");
     var pager = byId("vodPager");
-    var catPills = byId("categoryPills");
     grid.innerHTML = "";
     pager.classList.add("hidden");
     renderHistory();
+    updateFilterVisibility();
 
     var useLibraryMode = Boolean(state.wd) || state.discoverKind === "library";
-    catPills.classList.toggle("hidden", state.discoverKind !== "library" || Boolean(state.wd));
 
     if (!useLibraryMode) {
-      status.textContent = "正在加载最近热播榜...";
+      status.textContent = "正在加载片单...";
       try {
+        var subParam = state.discoverKind === "kids"
+          ? state.kidsSub
+          : (state.discoverKind === "streaming" ? state.streamSub : "all");
         var dUrl =
           BASE +
           "/discover/hot?kind=" + encodeURIComponent(state.discoverKind) +
+          "&sub=" + encodeURIComponent(subParam) +
           "&region=" + encodeURIComponent(state.region) +
           "&year=" + encodeURIComponent(state.year) +
           "&sort=" + encodeURIComponent(state.sort) +
@@ -1510,7 +1574,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         state.pageCount = Math.max(1, Number(data.pageCount || 1));
 
         if (!items.length) {
-          status.textContent = "当前地区/年份筛选下暂无热播结果，可点「全部年份」或切「片源最新入库」查看。";
+          status.textContent = "当前筛选下暂无结果，可切换子分类或点「全部片源」查看。";
           return;
         }
         status.textContent = "";
@@ -1520,12 +1584,12 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         byId("nextPageBtn").disabled = state.pg >= state.pageCount;
         pager.classList.remove("hidden");
       } catch (err) {
-        status.textContent = "热播榜加载失败（" + err.message + "），请切换「片源最新入库」。";
+        status.textContent = "片单加载失败（" + err.message + "），请切换「全部片源」。";
       }
       return;
     }
 
-    status.textContent = state.wd ? "正在全库搜索「" + state.wd + "」..." : "正在加载片源列表...";
+    status.textContent = state.wd ? "正在全库搜索「" + state.wd + "」..." : "正在加载全部片源...";
     try {
       var q = "ac=detail&pg=" + encodeURIComponent(state.pg);
       if (state.wd) {
@@ -1536,6 +1600,21 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       var rawData = await fetchVodApi(q);
       var rawList = rawData.list || [];
       state.pageCount = Math.max(1, Number(rawData.pagecount || 1));
+
+      if (state.wd && !rawList.length && state.sourceKey === "auto") {
+        var altKeys = getOrderedSourceKeys("").slice(0, 6);
+        for (var ai = 0; ai < altKeys.length; ai++) {
+          if (altKeys[ai] === "auto") continue;
+          try {
+            var altData = await fetchVodApi(q, altKeys[ai]);
+            if (altData && Array.isArray(altData.list) && altData.list.length > 0) {
+              rawList = altData.list;
+              state.pageCount = Math.max(1, Number(altData.pagecount || 1));
+              break;
+            }
+          } catch (e) {}
+        }
+      }
 
       var filtered = rawList.filter(function (it) {
         if (state.region !== "all" && clientRegionBucket(it.vod_area, it.type_name) !== state.region) return false;
@@ -1568,57 +1647,135 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     }
   }
 
-  function pickBestVodMatch(items, title, year) {
-    if (!items || !items.length) return null;
+  function getOrderedSourceKeys(preferredKey) {
+    var ordered = [];
+    if (preferredKey) ordered.push(preferredKey);
+    var priorityRe = /wujin|modu|ffzy|lzcaiji|rycj|ikun/i;
+    state.sourceList.forEach(function (s) {
+      if (ordered.indexOf(s.key) === -1 && priorityRe.test(s.key)) {
+        ordered.push(s.key);
+      }
+    });
+    state.sourceList.forEach(function (s) {
+      if (ordered.indexOf(s.key) === -1) {
+        ordered.push(s.key);
+      }
+    });
+    return ordered;
+  }
+
+  function getSourceShortTitle(key) {
+    for (var i = 0; i < state.sourceList.length; i++) {
+      if (state.sourceList[i].key === key) {
+        return String(state.sourceList[i].title || key).replace(/（.*?）/g, "").trim();
+      }
+    }
+    return key;
+  }
+
+  function collectVodMatches(items, title, year) {
+    if (!items || !items.length) return [];
     var target = String(title || "").replace(/[\s：:·\-]/g, "").toLowerCase();
-    var scored = items.map(function (it) {
-      var cand = String(it.vod_name || "").replace(/[\s：:·\-]/g, "").toLowerCase();
-      var score = 0;
-      if (cand === target) score += 100;
-      else if (cand.indexOf(target) === 0) score += 60;
-      else if (cand.indexOf(target) !== -1) score += 30;
-      if (year && String(it.vod_year || "") === String(year)) score += 20;
-      if (extractEpisodes(it).length > 0) score += 15;
-      return { it: it, score: score };
+    var scored = [];
+    items.forEach(function (it) {
+      var rawName = String(it.vod_name || "");
+      var cand = rawName.replace(/[\s：:·\-]/g, "").toLowerCase();
+      var titleScore = 0;
+      if (target && cand === target) titleScore = 100;
+      else if (target && cand.indexOf(target) === 0) titleScore = 60;
+      else if (target && cand.indexOf(target) !== -1) titleScore = 30;
+      if (titleScore < 30) return;
+
+      var totalScore = titleScore;
+      if (year && String(it.vod_year || "") === String(year)) totalScore += 20;
+      if (/电影解说|解说/i.test(rawName)) totalScore -= 50;
+      if (extractEpisodes(it).length > 0) totalScore += 15;
+      scored.push({ it: it, score: totalScore });
     });
     scored.sort(function (a, b) { return b.score - a.score; });
-    return scored[0].it;
+    return scored.map(function (entry) { return entry.it; });
+  }
+
+  function renderVersionGrid() {
+    var sec = byId("versionSection");
+    var grid = byId("versionGrid");
+    if (!sec || !grid) return;
+    if (!state.currentVersions || state.currentVersions.length <= 1) {
+      sec.classList.add("hidden");
+      grid.innerHTML = "";
+      return;
+    }
+    sec.classList.remove("hidden");
+    grid.innerHTML = "";
+    state.currentVersions.forEach(function (ver) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      var isCurrent = state.currentVodItem &&
+        String(state.currentVodItem.vod_id) === String(ver.item.vod_id) &&
+        String(state.currentVodItem.vod_name) === String(ver.item.vod_name);
+      btn.className = "ep-btn" + (isCurrent ? " active" : "");
+      btn.textContent = ver.label;
+      btn.addEventListener("click", function () {
+        if (byId("modalSourceSelect")) byId("modalSourceSelect").value = ver.sourceKey;
+        openVodModal(ver.item, 0, true);
+      });
+      grid.appendChild(btn);
+    });
   }
 
   async function resolveAndPlayTitle(title, year, preferredKey, fallbackCover) {
     state.currentSearchTitle = title;
+    state.currentVersions = [];
+    if (byId("versionSection")) byId("versionSection").classList.add("hidden");
     byId("modalTitle").textContent = title + "（正在匹配可播片源...）";
     byId("episodeHeader").textContent = "正在检索可用集数...";
     byId("episodeGrid").innerHTML = "";
     byId("vodDesc").textContent = "";
     byId("playerModal").classList.add("open");
-    resetPlayerHelper(false, "正在从健康片源中自动匹配播放地址...");
+    resetPlayerHelper(false, "正在从健康片源中自动匹配播放地址与国语/原声版本...");
 
-    var keysToTry = [];
-    if (preferredKey) keysToTry.push(preferredKey);
-    state.sourceList.forEach(function (s) {
-      if (keysToTry.indexOf(s.key) === -1 && keysToTry.length < 4) {
-        keysToTry.push(s.key);
+    var keysToTry = getOrderedSourceKeys(preferredKey).slice(0, 6);
+    var responses = await Promise.all(
+      keysToTry.map(function (k) {
+        return fetchVodApi("ac=detail&wd=" + encodeURIComponent(title), k)
+          .then(function (data) { return { key: k, data: data }; })
+          .catch(function () { return null; });
+      })
+    );
+
+    var collected = [];
+    var seenKeys = {};
+    for (var i = 0; i < responses.length; i++) {
+      var r = responses[i];
+      if (!r || !r.data) continue;
+      var matches = collectVodMatches(r.data.list || [], title, year);
+      for (var j = 0; j < matches.length; j++) {
+        var mItem = matches[j];
+        if (extractEpisodes(mItem).length === 0) continue;
+        var dedupKey = r.key + "|" + String(mItem.vod_name || "");
+        if (seenKeys[dedupKey]) continue;
+        seenKeys[dedupKey] = true;
+        if (fallbackCover && !mItem.vod_pic) mItem.vod_pic = fallbackCover;
+        collected.push({
+          sourceKey: r.key,
+          label: String(mItem.vod_name || title) + "（" + getSourceShortTitle(r.key) + "）",
+          item: mItem
+        });
+        if (collected.length >= 8) break;
       }
-    });
+      if (collected.length >= 8) break;
+    }
 
-    for (var i = 0; i < keysToTry.length; i++) {
-      var k = keysToTry[i];
-      try {
-        var data = await fetchVodApi("ac=detail&wd=" + encodeURIComponent(title), k);
-        var best = pickBestVodMatch(data.list || [], title, year);
-        if (best && extractEpisodes(best).length > 0) {
-          if (fallbackCover && !best.vod_pic) best.vod_pic = fallbackCover;
-          if (byId("modalSourceSelect")) byId("modalSourceSelect").value = k;
-          openVodModal(best, 0);
-          return;
-        }
-      } catch (e) {}
+    if (collected.length > 0) {
+      state.currentVersions = collected;
+      if (byId("modalSourceSelect")) byId("modalSourceSelect").value = collected[0].sourceKey;
+      openVodModal(collected[0].item, 0, true);
+      return;
     }
 
     byId("modalTitle").textContent = title + "（暂未搜到片源）";
     byId("episodeHeader").textContent = "未找到可播集数";
-    resetPlayerHelper(true, "当前默认源暂无该片（可能尚未入库），可尝试顶部「换源播放」切换其他线路。");
+    resetPlayerHelper(true, "当前默认源暂无该片（可能尚未入库），可尝试右上角或「全部片源」切换其他线路。");
   }
 
   function openHotCardAndResolve(cardData) {
@@ -1755,9 +1912,13 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     }
   }
 
-  function openVodModal(item, startIdx) {
+  function openVodModal(item, startIdx, preserveVersions) {
     state.currentVodItem = item;
     state.currentSearchTitle = item.vod_name || "";
+    if (!preserveVersions) {
+      state.currentVersions = [];
+    }
+    renderVersionGrid();
     if (byId("modalSourceSelect")) {
       byId("modalSourceSelect").style.display = "";
     }
@@ -1885,6 +2046,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
           playBtn.addEventListener("click", function () {
             state.currentVodItem = null;
             state.currentSearchTitle = "";
+            state.currentVersions = [];
+            renderVersionGrid();
             if (byId("modalSourceSelect")) byId("modalSourceSelect").style.display = "none";
             state.currentEpisodes = [{ name: ch.title + "（线路 " + (idx + 1) + "）", url: u }];
             state.currentEpisodeIdx = 0;
@@ -1948,9 +2111,34 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     byId("searchInput").value = "";
     if (kind === "library") loadCategories();
   });
+  bindPillGroup("kidsSubGroup", "data-kids-sub", "kidsSub");
+  bindPillGroup("streamingSubGroup", "data-stream-sub", "streamSub");
   bindPillGroup("regionGroup", "data-region", "region");
   bindPillGroup("yearGroup", "data-year", "year");
   bindPillGroup("sortGroup", "data-sort", "sort");
+
+  if (byId("kidsQuickChips")) {
+    byId("kidsQuickChips").addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-quick]");
+      if (!btn) return;
+      var q = btn.getAttribute("data-quick") || "";
+      state.wd = q;
+      state.region = "all";
+      state.year = "all";
+      state.pg = 1;
+      byId("searchInput").value = q;
+      ["regionGroup", "yearGroup"].forEach(function (gid) {
+        var g = byId(gid);
+        if (!g) return;
+        var pills = g.querySelectorAll("button.mini-pill");
+        for (var i = 0; i < pills.length; i++) {
+          var v = pills[i].getAttribute("data-region") || pills[i].getAttribute("data-year");
+          pills[i].classList.toggle("active", v === "all");
+        }
+      });
+      loadVodGrid();
+    });
+  }
 
   byId("sourceSelect").addEventListener("change", function (e) {
     state.sourceKey = e.target.value || "auto";
@@ -2657,8 +2845,9 @@ export function rankHotMacCmsItems(items, sortMode = "hot") {
 }
 
 /**
- * Normalizes Douban Rexxar (`subject_collection_items`) or `search_subjects`
- * (`subjects`) JSON payloads into unified Web Cinema card objects.
+ * Normalizes Douban Rexxar (`subject_collection_items`), `search_subjects`
+ * (`subjects`), and `new_search_subjects` (`data`) JSON payloads into unified
+ * Web Cinema card objects.
  */
 export function parseDoubanHotItems(payload, defaultRegionBucket = "other") {
   const obj = typeof payload === "string" ? JSON.parse(payload) : payload || {};
@@ -2714,12 +2903,149 @@ export function parseDoubanHotItems(payload, defaultRegionBucket = "other") {
         hotRank: i,
       });
     }
+  } else if (Array.isArray(obj.data)) {
+    for (let i = 0; i < obj.data.length; i++) {
+      const it = obj.data[i];
+      if (!it || !it.title) continue;
+      const region = defaultRegionBucket;
+      const rating = it.rate ? String(it.rate).trim() : "";
+      const people = []
+        .concat(Array.isArray(it.directors) ? it.directors : [])
+        .concat(Array.isArray(it.casts) ? it.casts.slice(0, 3) : [])
+        .filter(Boolean);
+      list.push({
+        id: String(it.id || `${i}`),
+        title: String(it.title).trim(),
+        cover: String(it.cover || ""),
+        year: "",
+        region,
+        regionLabel: REGION_LABELS[region] || "其他",
+        rating,
+        subtitle: people.join(" / "),
+        remarks: it.episodes_info ? String(it.episodes_info).trim() : "",
+        fromDouban: true,
+        hotRank: i,
+      });
+    }
   }
 
   return list;
 }
 
-function getDoubanSpecs(kind, region) {
+function getDoubanSpecs(kind, region, sub = "all") {
+  if (kind === "kids") {
+    if (sub === "phonics") {
+      return [];
+    }
+    if (sub === "cn") {
+      return [
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&countries=%E4%B8%AD%E5%9B%BD%E5%A4%A7%E9%99%86&start=0",
+          defRegion: "cn",
+        },
+      ];
+    }
+    if (sub === "en") {
+      return [
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&countries=%E7%BE%8E%E5%9B%BD&start=0",
+          defRegion: "west",
+        },
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&countries=%E8%8B%B1%E5%9B%BD&start=0",
+          defRegion: "west",
+        },
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&countries=%E6%BE%B3%E5%A4%A7%E5%88%A9%E4%BA%9A&start=0",
+          defRegion: "west",
+        },
+      ];
+    }
+    if (sub === "disney") {
+      return [
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E7%9A%AE%E5%85%8B%E6%96%AF&start=0",
+          defRegion: "west",
+        },
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E8%BF%AA%E5%A3%AB%E5%B0%BC&start=0",
+          defRegion: "west",
+        },
+      ];
+    }
+    return [
+      {
+        url: "https://movie.douban.com/j/new_search_subjects?sort=U&range=0,10&tags=%E5%8A%A8%E7%94%BB,%E5%84%BF%E7%AB%A5&start=0",
+        defRegion: "other",
+      },
+    ];
+  }
+
+  if (kind === "streaming") {
+    if (sub === "netflix") {
+      return [
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Netflix&start=0",
+          defRegion: "west",
+        },
+      ];
+    }
+    if (sub === "disney") {
+      return [
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Disney%2B&start=0",
+          defRegion: "west",
+        },
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=%E8%BF%AA%E5%A3%AB%E5%B0%BC&start=0",
+          defRegion: "west",
+        },
+      ];
+    }
+    if (sub === "hbo") {
+      return [
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=HBO&start=0",
+          defRegion: "west",
+        },
+      ];
+    }
+    if (sub === "appletv") {
+      return [
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Apple%20TV%2B&start=0",
+          defRegion: "west",
+        },
+      ];
+    }
+    if (sub === "other_stream") {
+      return [
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Amazon&start=0",
+          defRegion: "west",
+        },
+        {
+          url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=BBC&start=0",
+          defRegion: "west",
+        },
+      ];
+    }
+    return [
+      {
+        url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_american/items?start=0&count=40",
+        defRegion: "west",
+      },
+      {
+        url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Netflix&start=0",
+        defRegion: "west",
+      },
+      {
+        url: "https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=Disney%2B&start=0",
+        defRegion: "west",
+      },
+    ];
+  }
+
   if (kind === "movie") {
     if (region === "cn") {
       return [{ url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E5%8D%8E%E8%AF%AD&sort=recommend&page_limit=50&page_start=0", defRegion: "cn" }];
@@ -2759,8 +3085,8 @@ function getDoubanSpecs(kind, region) {
   }
   if (region === "jp_kr") {
     return [
-      { url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_korean/items?start=0&count=30", defRegion: "jp_kr" },
-      { url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_japanese/items?start=0&count=30", defRegion: "jp_kr" },
+      { url: "https://movie.douban.com/j/search_subjects?type=tv&tag=%E9%9F%A9%E5%89%A7&sort=recommend&page_limit=30&page_start=0", defRegion: "jp_kr" },
+      { url: "https://movie.douban.com/j/search_subjects?type=tv&tag=%E6%97%A5%E5%89%A7&sort=recommend&page_limit=30&page_start=0", defRegion: "jp_kr" },
     ];
   }
   if (region === "west") {
@@ -2769,20 +3095,29 @@ function getDoubanSpecs(kind, region) {
   return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_hot/items?start=0&count=50", defRegion: "other" }];
 }
 
-async function fetchDoubanHotPool(kind, region) {
-  const cacheKey = `${kind}:${region}`;
+async function fetchDoubanHotPool(kind, region, sub = "all") {
+  const cacheKey = `${kind}:${region}:${sub}`;
   const now = Date.now();
   const hit = hotDiscoverCache.get(cacheKey);
   if (hit && now < hit.expiresAt) {
     return hit.items;
   }
 
-  const specs = getDoubanSpecs(kind, region);
+  const specs = getDoubanSpecs(kind, region, sub);
+  if (!specs.length) {
+    return [];
+  }
   const merged = [];
   const seenTitles = new Set();
 
   for (let i = 0; i < specs.length; i++) {
     const spec = specs[i];
+    const referer =
+      spec.url.indexOf("m.douban.com") !== -1
+        ? "https://m.douban.com/tv/"
+        : spec.url.indexOf("new_search_subjects") !== -1
+        ? "https://movie.douban.com/tag/"
+        : "https://movie.douban.com/tv/";
     const resp = await fetchWithTimeout(
       spec.url,
       {
@@ -2790,7 +3125,7 @@ async function fetchDoubanHotPool(kind, region) {
         headers: {
           "User-Agent":
             "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
-          Referer: spec.url.indexOf("m.douban.com") !== -1 ? "https://m.douban.com/tv/" : "https://movie.douban.com/tv/",
+          Referer: referer,
           Accept: "application/json, text/plain, */*",
         },
       },
@@ -2815,10 +3150,20 @@ async function fetchDoubanHotPool(kind, region) {
   return merged;
 }
 
-function matchMacCmsClassForDiscover(typeName, kind, region) {
+function matchMacCmsClassForDiscover(typeName, kind, region, sub = "all") {
   const t = String(typeName || "");
   if (!t || DISCOVER_NOISE_TYPE_RE.test(t)) return false;
 
+  if (kind === "kids") {
+    if (sub === "phonics") return /儿童|儿歌|少儿|有声动漫/i.test(t);
+    if (sub === "cn") return /中国动漫|国产动漫|动画片|儿童|少儿/i.test(t);
+    if (sub === "en" || sub === "disney") return /欧美动漫|海外动漫|动漫电影|动画电影|动画片/i.test(t);
+    return /儿童|儿歌|少儿|动画片|欧美动漫|中国动漫|国产动漫|动漫电影|动画电影/i.test(t);
+  }
+  if (kind === "streaming") {
+    if (sub === "netflix") return /netflix|奈飞/i.test(t);
+    return /netflix|奈飞|欧美剧|海外剧|欧美动漫/i.test(t);
+  }
   if (kind === "movie") {
     return /电影|动作|喜剧|爱情|科幻|恐怖|剧情|战争|惊悚|家庭|古装|历史|悬疑|犯罪|灾难|记录片|纪录片|动画片/.test(t);
   }
@@ -2838,62 +3183,115 @@ function matchMacCmsClassForDiscover(typeName, kind, region) {
   return true;
 }
 
-async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, region, year, sort, pg) {
+function pickDiscoverCandidateSources(sources, kind, sub) {
+  const list = Array.isArray(sources) ? sources.slice() : [];
+  if (kind !== "kids" && kind !== "streaming") return list;
+
+  const scoreSource = (s) => {
+    const api = String((s && s.api) || "").toLowerCase();
+    if (api.indexOf("wujinapi") !== -1) return 0;
+    if (kind === "kids" && (api.indexOf("moduapi") !== -1 || api.indexOf("ffzyapi") !== -1)) return 1;
+    if (kind === "streaming" && (api.indexOf("ffzyapi") !== -1 || api.indexOf("rycjapi") !== -1)) return 1;
+    if (sub === "phonics" || sub === "netflix") return 3;
+    return 2;
+  };
+  list.sort((a, b) => scoreSource(a) - scoreSource(b));
+  return list;
+}
+
+function selectTargetTypeIds(classes, kind, region, sub) {
+  let ids = classes
+    .filter((c) => matchMacCmsClassForDiscover(c.type_name, kind, region, sub))
+    .map((c) => String(c.type_id));
+  if (ids.length > 0) return { ids, matchedSub: sub };
+
+  if (kind === "kids" && sub === "phonics") {
+    ids = classes
+      .filter((c) => matchMacCmsClassForDiscover(c.type_name, "kids", region, "en"))
+      .map((c) => String(c.type_id));
+    if (ids.length > 0) return { ids, matchedSub: "en" };
+  }
+  if (kind === "streaming" && sub === "netflix") {
+    ids = classes
+      .filter((c) => matchMacCmsClassForDiscover(c.type_name, "streaming", region, "all"))
+      .map((c) => String(c.type_id));
+    if (ids.length > 0) return { ids, matchedSub: "all" };
+  }
+  return { ids: [], matchedSub: sub };
+}
+
+async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, region, year, sort, pg, sub = "all") {
   const blockedRegex = buildBlockedRegex(env);
   const adFilterEnabled = String(env.ENABLE_AD_FILTER || "true").toLowerCase() !== "false";
-  const candidate = sources[0];
-  if (!candidate) return [];
+  const orderedCandidates = pickDiscoverCandidateSources(sources, kind, sub).slice(0, 3);
+  if (!orderedCandidates.length) return [];
 
-  let targetTypeIds = [];
-  const listRes = await queryUpstreamVod(candidate, ["ac=list", "pg=1"], false);
-  if (listRes.ok && listRes.kind === "json" && Array.isArray(listRes.data.class)) {
-    const filteredList = filterMacCmsJson(listRes.data, workerOrigin, token, {
-      enableAdFilter: false,
-      blockedRegex,
-    });
-    targetTypeIds = (filteredList.class || [])
-      .filter((c) => matchMacCmsClassForDiscover(c.type_name, kind, region))
-      .map((c) => String(c.type_id));
-  }
+  const applyRegionCheck = kind !== "kids" && kind !== "streaming" && region !== "all";
 
-  const collected = [];
-  const seenNames = new Set();
-  const typeParam = targetTypeIds.length === 1 ? [`t=${encodeURIComponent(targetTypeIds[0])}`] : [];
-  const startPg = Math.max(1, (pg - 1) * 2 + 1);
+  for (let cIdx = 0; cIdx < orderedCandidates.length; cIdx++) {
+    const candidate = orderedCandidates[cIdx];
+    let targetTypeIds = [];
+    let effectiveSub = sub;
 
-  for (let p = startPg; p < startPg + 3; p++) {
-    const res = await queryUpstreamVod(candidate, ["ac=detail", `pg=${p}`].concat(typeParam), false);
-    if (!res.ok || res.kind !== "json") break;
-    const cleaned = filterMacCmsJson(res.data, workerOrigin, token, {
-      enableAdFilter: adFilterEnabled,
-      blockedRegex,
-    });
-    for (const item of cleaned.list || []) {
-      if (DISCOVER_NOISE_TYPE_RE.test(item.type_name || "")) continue;
-      if (!matchMacCmsClassForDiscover(item.type_name, kind, "all")) continue;
-      const itemRegion = normalizeRegionBucket(item.vod_area, item.type_name);
-      if (region !== "all" && itemRegion !== region) continue;
-      if (!matchesYearFilter(item.vod_year, year)) continue;
-      const key = String(item.vod_name || "").trim().toLowerCase();
-      if (!key || seenNames.has(key)) continue;
-      seenNames.add(key);
-      collected.push(
-        Object.assign({}, item, {
-          id: String(item.vod_id),
-          title: item.vod_name,
-          cover: item.vod_pic || "",
-          year: item.vod_year || "",
-          region: itemRegion,
-          regionLabel: REGION_LABELS[itemRegion] || "其他",
-          rating: extractRatingNum(item) > 0 ? extractRatingNum(item).toFixed(1) : "",
-          remarks: item.vod_remarks || "",
-          fromDouban: false,
-        })
-      );
+    const listRes = await queryUpstreamVod(candidate, ["ac=list", "pg=1"], false);
+    if (listRes.ok && listRes.kind === "json" && Array.isArray(listRes.data.class)) {
+      const filteredList = filterMacCmsJson(listRes.data, workerOrigin, token, {
+        enableAdFilter: false,
+        blockedRegex,
+      });
+      const sel = selectTargetTypeIds(filteredList.class || [], kind, region, sub);
+      targetTypeIds = sel.ids;
+      effectiveSub = sel.matchedSub;
+    }
+
+    const collected = [];
+    const seenNames = new Set();
+    const tidTargets = targetTypeIds.length > 0 ? targetTypeIds.slice(0, 2) : [""];
+    const startPg = targetTypeIds.length > 0 ? pg : Math.max(1, (pg - 1) * 2 + 1);
+    const pagesPerTid = targetTypeIds.length > 1 ? 1 : 2;
+
+    for (let tIdx = 0; tIdx < tidTargets.length; tIdx++) {
+      const tid = tidTargets[tIdx];
+      const typeParam = tid ? [`t=${encodeURIComponent(tid)}`] : [];
+      for (let p = startPg; p < startPg + pagesPerTid; p++) {
+        const res = await queryUpstreamVod(candidate, ["ac=detail", `pg=${p}`].concat(typeParam), false);
+        if (!res.ok || res.kind !== "json") break;
+        const cleaned = filterMacCmsJson(res.data, workerOrigin, token, {
+          enableAdFilter: adFilterEnabled,
+          blockedRegex,
+        });
+        for (const item of cleaned.list || []) {
+          if (DISCOVER_NOISE_TYPE_RE.test(item.type_name || "")) continue;
+          if (!matchMacCmsClassForDiscover(item.type_name, kind, "all", effectiveSub)) continue;
+          const itemRegion = normalizeRegionBucket(item.vod_area, item.type_name);
+          if (applyRegionCheck && itemRegion !== region) continue;
+          if (!matchesYearFilter(item.vod_year, year)) continue;
+          const key = String(item.vod_name || "").trim().toLowerCase();
+          if (!key || seenNames.has(key)) continue;
+          seenNames.add(key);
+          collected.push(
+            Object.assign({}, item, {
+              id: String(item.vod_id),
+              title: item.vod_name,
+              cover: item.vod_pic || "",
+              year: item.vod_year || "",
+              region: itemRegion,
+              regionLabel: REGION_LABELS[itemRegion] || (item.type_name || "海外"),
+              rating: extractRatingNum(item) > 0 ? extractRatingNum(item).toFixed(1) : "",
+              remarks: item.vod_remarks || "",
+              fromDouban: false,
+            })
+          );
+        }
+      }
+    }
+
+    if (collected.length > 0) {
+      return rankHotMacCmsItems(collected, sort);
     }
   }
 
-  return rankHotMacCmsItems(collected, sort);
+  return [];
 }
 
 // ---------------------------------------------------------------------------
@@ -3031,49 +3429,60 @@ export default {
     }
 
     if (routePath === "/discover/hot") {
-      const kind = ["tv", "movie", "variety", "anime"].includes(query.kind) ? query.kind : "tv";
+      const allowedKinds = ["tv", "movie", "variety", "anime", "kids", "streaming"];
+      const kind = allowedKinds.includes(query.kind) ? query.kind : "tv";
       const region = ["all", "cn", "hk_tw", "jp_kr", "west"].includes(query.region) ? query.region : "all";
+      const sub = String(query.sub || "all").trim().toLowerCase() || "all";
       const year = query.year || "all";
       const sort = ["hot", "latest", "rating"].includes(query.sort) ? query.sort : "hot";
       const pg = Math.max(1, Number(query.pg || 1));
       const pageSize = 20;
 
-      try {
-        const doubanPool = await fetchDoubanHotPool(kind, region);
-        let filtered = doubanPool.filter((it) => {
-          if (region !== "all" && it.region !== region) return false;
-          if (!matchesYearFilter(it.year, year)) return false;
-          return true;
-        });
+      const skipDouban =
+        (kind === "kids" && sub === "phonics") ||
+        ((kind === "kids" || kind === "streaming") && year !== "all");
 
-        if (filtered.length > 0) {
-          if (sort === "rating") {
-            filtered = filtered.slice().sort((a, b) => (Number(b.rating || 0) - Number(a.rating || 0)) || (a.hotRank - b.hotRank));
-          } else if (sort === "latest") {
-            filtered = filtered.slice().sort((a, b) => (Number(b.year || 0) - Number(a.year || 0)) || (a.hotRank - b.hotRank));
+      if (!skipDouban) {
+        try {
+          const doubanPool = await fetchDoubanHotPool(kind, region, sub);
+          let filtered = doubanPool.filter((it) => {
+            if (kind !== "kids" && kind !== "streaming" && region !== "all" && it.region !== region) {
+              return false;
+            }
+            if (it.year && !matchesYearFilter(it.year, year)) return false;
+            return true;
+          });
+
+          if (filtered.length > 0) {
+            if (sort === "rating") {
+              filtered = filtered.slice().sort((a, b) => (Number(b.rating || 0) - Number(a.rating || 0)) || (a.hotRank - b.hotRank));
+            } else if (sort === "latest") {
+              filtered = filtered.slice().sort((a, b) => (Number(b.year || 0) - Number(a.year || 0)) || (a.hotRank - b.hotRank));
+            }
+            const startIdx = (pg - 1) * pageSize;
+            const pageItems = filtered
+              .slice(startIdx, startIdx + pageSize)
+              .map((it) => Object.assign({}, it, { cover: proxifyImageUrl(it.cover, basePrefix) }));
+            return jsonResponse(
+              {
+                source: "douban",
+                kind,
+                sub,
+                region,
+                year,
+                sort,
+                page: pg,
+                pageCount: Math.max(1, Math.ceil(filtered.length / pageSize)),
+                total: filtered.length,
+                items: pageItems,
+              },
+              200,
+              { "Cache-Control": "public, max-age=300" }
+            );
           }
-          const startIdx = (pg - 1) * pageSize;
-          const pageItems = filtered
-            .slice(startIdx, startIdx + pageSize)
-            .map((it) => Object.assign({}, it, { cover: proxifyImageUrl(it.cover, basePrefix) }));
-          return jsonResponse(
-            {
-              source: "douban",
-              kind,
-              region,
-              year,
-              sort,
-              page: pg,
-              pageCount: Math.max(1, Math.ceil(filtered.length / pageSize)),
-              total: filtered.length,
-              items: pageItems,
-            },
-            200,
-            { "Cache-Control": "public, max-age=300" }
-          );
+        } catch (_err) {
+          // Fall through to MacCMS heat-ranked discovery
         }
-      } catch (_err) {
-        // Fall through to MacCMS heat-ranked discovery
       }
 
       try {
@@ -3086,12 +3495,14 @@ export default {
           region,
           year,
           sort,
-          pg
+          pg,
+          sub
         );
         return jsonResponse(
           {
             source: "maccms-hot",
             kind,
+            sub,
             region,
             year,
             sort,
@@ -3252,7 +3663,7 @@ export default {
 
       const candidateSources =
         sourceKey === "auto"
-          ? sources.slice(0, 4)
+          ? sources.slice(0, 5)
           : sources.filter((s) => s.key === sourceKey);
 
       if (candidateSources.length === 0) {
