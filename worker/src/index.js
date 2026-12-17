@@ -1703,6 +1703,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     wd: "",
     pg: 1,
     pageCount: 1,
+    hasMore: false,
+    totalKnown: false,
+    totalCount: 0,
     homeLoaded: false,
     heroSlides: [],
     heroIndex: 0,
@@ -2237,9 +2240,20 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         if (!resp.ok) throw new Error("HTTP " + resp.status);
         var data = await resp.json();
         var items = data.items || [];
-        state.pageCount = Math.max(1, Number(data.pageCount || 1));
+        state.hasMore = Boolean(data.hasMore);
+        state.totalKnown = Boolean(data.totalKnown);
+        state.totalCount = Number(data.total || 0);
+        state.pageCount = Math.max(state.pg, Number(data.pageCount || 1));
 
         if (!items.length) {
+          if (state.pg > 1) {
+            status.textContent = "已浏览至最后一页，可点击「上一页」返回，或切换其他筛选条件。";
+            byId("pageLabel").textContent = "第 " + state.pg + " 页（已到末尾）";
+            byId("prevPageBtn").disabled = false;
+            byId("nextPageBtn").disabled = true;
+            pager.classList.remove("hidden");
+            return;
+          }
           status.textContent = "当前筛选条件下暂无片单，可点击右上角「重置筛选」或切换「全部片源」。";
           return;
         }
@@ -2247,9 +2261,17 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         items.forEach(function (it) {
           grid.appendChild(createPosterCard(it, { isDiscover: true, isGrid: true }));
         });
-        byId("pageLabel").textContent = "第 " + state.pg + " / " + state.pageCount + " 页";
+        if (state.totalKnown) {
+          byId("pageLabel").textContent =
+            "第 " + state.pg + " / " + state.pageCount + " 页" +
+            (state.totalCount > 0 ? "（共 " + state.totalCount + " 部）" : "");
+        } else if (state.hasMore) {
+          byId("pageLabel").textContent = "第 " + state.pg + " 页 · 更多片源请翻页";
+        } else {
+          byId("pageLabel").textContent = "第 " + state.pg + " 页（已到末尾）";
+        }
         byId("prevPageBtn").disabled = state.pg <= 1;
-        byId("nextPageBtn").disabled = state.pg >= state.pageCount;
+        byId("nextPageBtn").disabled = !(state.hasMore || state.pg < state.pageCount);
         pager.classList.remove("hidden");
       } catch (err) {
         status.textContent = "加载失败（" + err.message + "），请切换「全部片源」。";
@@ -2306,6 +2328,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         }
       }
 
+      state.totalKnown = true;
+      state.hasMore = state.pg < state.pageCount;
+
       var filtered = rawList.filter(function (it) {
         if (state.region !== "all" && clientRegionBucket(it.vod_area, it.type_name) !== state.region) return false;
         if (!clientMatchesYear(it.vod_year, state.year)) return false;
@@ -2332,7 +2357,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       });
       byId("pageLabel").textContent = "第 " + state.pg + " / " + state.pageCount + " 页";
       byId("prevPageBtn").disabled = state.pg <= 1;
-      byId("nextPageBtn").disabled = state.pg >= state.pageCount;
+      byId("nextPageBtn").disabled = !(state.hasMore || state.pg < state.pageCount);
       pager.classList.remove("hidden");
     } catch (err2) {
       status.textContent = "加载失败（" + err2.message + "），可在右上角切换备用片源线路。";
@@ -2957,7 +2982,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     if (state.pg > 1) { state.pg -= 1; loadBrowseGrid(); window.scrollTo(0, 0); }
   });
   byId("nextPageBtn").addEventListener("click", function () {
-    if (state.pg < state.pageCount) { state.pg += 1; loadBrowseGrid(); window.scrollTo(0, 0); }
+    if (state.hasMore || state.pg < state.pageCount) { state.pg += 1; loadBrowseGrid(); window.scrollTo(0, 0); }
   });
   byId("closeModalBtn").addEventListener("click", closeModal);
   byId("playerModal").addEventListener("click", function (e) {
@@ -3622,7 +3647,7 @@ export function rankHotMacCmsItems(items, sortMode = "hot") {
   return arr;
 }
 
-export function buildDoubanNewSearchUrl(tags, country = "", year = "all", sort = "hot", defaultSortToken = "T") {
+export function buildDoubanNewSearchUrl(tags, country = "", year = "all", sort = "hot", defaultSortToken = "T", start = 0, genres = "") {
   const yf = String(year || "all").trim().toLowerCase();
   let yearRange = "";
   if (yf === "earlier") {
@@ -3639,13 +3664,17 @@ export function buildDoubanNewSearchUrl(tags, country = "", year = "all", sort =
       : defaultSortToken;
 
   let url = `https://movie.douban.com/j/new_search_subjects?sort=${sortToken}&range=0,10&tags=${encodeURIComponent(tags)}`;
+  if (genres) {
+    url += `&genres=${encodeURIComponent(genres)}`;
+  }
   if (country) {
     url += `&countries=${encodeURIComponent(country)}`;
   }
   if (yearRange) {
     url += `&year_range=${yearRange}`;
   }
-  return `${url}&start=0`;
+  const safeStart = Math.max(0, Number(start) || 0);
+  return `${url}&start=${safeStart}`;
 }
 
 /**
@@ -3744,85 +3773,125 @@ function countriesForRegion(region) {
   return [""];
 }
 
-function getDoubanSpecs(kind, region, sub = "all", year = "all", sort = "hot") {
+export function getDoubanPagePlan(kind, region, sub = "all", year = "all", sort = "hot", pg = 1) {
+  const safePg = Math.max(1, Math.floor(Number(pg) || 1));
   const defYear = /^\d{4}$/.test(String(year || "")) ? String(year) : "";
   const isDefaultYearAndSort = (!year || year === "all") && (!sort || sort === "hot");
 
+  function makeSequentialPlan(tags, country, defRegion, defaultSortToken, pageIndex1Based = safePg, modeKey = "std", genres = "") {
+    const pIdx = Math.max(1, Math.floor(Number(pageIndex1Based) || 1));
+    const chunkIdx = Math.floor((pIdx - 1) / 2);
+    const pageInChunk = (pIdx - 1) % 2;
+    const baseStart = chunkIdx * 40;
+    return {
+      specs: [
+        { url: buildDoubanNewSearchUrl(tags, country, year, sort, defaultSortToken, baseStart, genres), defRegion, defYear, expectedCount: 20 },
+        { url: buildDoubanNewSearchUrl(tags, country, year, sort, defaultSortToken, baseStart + 20, genres), defRegion, defYear, expectedCount: 20 },
+      ],
+      pagesPerChunk: 2,
+      pageInChunk,
+      chunkIdx,
+      sequential: true,
+      fallbackContinues: false,
+      modeKey,
+    };
+  }
+
+  function makeInterleavedPlan(builders, pageIndex1Based = safePg, modeKey = "std") {
+    const pIdx = Math.max(1, Math.floor(Number(pageIndex1Based) || 1));
+    const pagesPerChunk = Math.max(1, builders.length);
+    const chunkIdx = Math.floor((pIdx - 1) / pagesPerChunk);
+    const pageInChunk = (pIdx - 1) % pagesPerChunk;
+    const startOffset = chunkIdx * 20;
+    return {
+      specs: builders.map((fn) => fn(startOffset)),
+      pagesPerChunk,
+      pageInChunk,
+      chunkIdx,
+      sequential: false,
+      fallbackContinues: false,
+      modeKey,
+    };
+  }
+
   if (kind === "kids") {
     if (sub === "phonics") {
-      return [];
+      return { specs: [], pagesPerChunk: 1, pageInChunk: 0, chunkIdx: 0, sequential: true, fallbackContinues: false, modeKey: "none" };
     }
     if (sub === "cn") {
-      return [
-        {
-          url: buildDoubanNewSearchUrl("动画,儿童", "中国大陆", year, sort, "U"),
-          defRegion: "cn",
-          defYear,
-        },
-      ];
+      return makeSequentialPlan("动画,儿童", "中国大陆", "cn", "U", safePg, "kids_cn");
     }
     if (sub === "en") {
-      return [
-        { url: buildDoubanNewSearchUrl("动画,儿童", "美国", year, sort, "U"), defRegion: "west", defYear },
-        { url: buildDoubanNewSearchUrl("动画,儿童", "英国", year, sort, "U"), defRegion: "west", defYear },
-        { url: buildDoubanNewSearchUrl("动画,儿童", "澳大利亚", year, sort, "U"), defRegion: "west", defYear },
-      ];
+      return makeInterleavedPlan(
+        ["美国", "英国", "澳大利亚"].map((c) => (st) => ({
+          url: buildDoubanNewSearchUrl("动画,儿童", c, year, sort, "U", st),
+          defRegion: "west",
+          defYear,
+          expectedCount: 20,
+        })),
+        safePg,
+        "kids_en"
+      );
     }
     if (sub === "disney") {
-      return [
-        { url: buildDoubanNewSearchUrl("皮克斯", "", year, sort, "U"), defRegion: "west", defYear },
-        { url: buildDoubanNewSearchUrl("迪士尼", "", year, sort, "U"), defRegion: "west", defYear },
-      ];
+      return makeInterleavedPlan(
+        ["皮克斯", "迪士尼"].map((t) => (st) => ({
+          url: buildDoubanNewSearchUrl(t, "", year, sort, "U", st, "动画"),
+          defRegion: "west",
+          defYear,
+          expectedCount: 20,
+        })),
+        safePg,
+        "kids_disney"
+      );
     }
-    return [
-      { url: buildDoubanNewSearchUrl("动画,儿童", "", year, sort, "U"), defRegion: "other", defYear },
-    ];
+    return makeSequentialPlan("动画,儿童", "", "other", "U", safePg, "kids_all");
   }
 
   if (kind === "streaming") {
     if (sub === "netflix") {
-      return [
-        { url: buildDoubanNewSearchUrl("Netflix", "", year, sort, "T"), defRegion: "west", defYear },
-      ];
-    }
-    if (sub === "disney") {
-      return [
-        { url: buildDoubanNewSearchUrl("Disney+", "", year, sort, "T"), defRegion: "west", defYear },
-        { url: buildDoubanNewSearchUrl("迪士尼", "", year, sort, "T"), defRegion: "west", defYear },
-      ];
+      return makeSequentialPlan("Netflix", "", "west", "T", safePg, "st_nf");
     }
     if (sub === "hbo") {
-      return [
-        { url: buildDoubanNewSearchUrl("HBO", "", year, sort, "T"), defRegion: "west", defYear },
-      ];
+      return makeSequentialPlan("HBO", "", "west", "T", safePg, "st_hbo");
     }
     if (sub === "appletv") {
-      return [
-        { url: buildDoubanNewSearchUrl("Apple TV+", "", year, sort, "T"), defRegion: "west", defYear },
-      ];
+      return makeSequentialPlan("Apple TV+", "", "west", "T", safePg, "st_atv");
+    }
+    if (sub === "disney") {
+      return makeInterleavedPlan(
+        ["Disney+", "迪士尼"].map((t) => (st) => ({
+          url: buildDoubanNewSearchUrl(t, "", year, sort, "T", st),
+          defRegion: "west",
+          defYear,
+          expectedCount: 20,
+        })),
+        safePg,
+        "st_dis"
+      );
     }
     if (sub === "other_stream") {
-      return [
-        { url: buildDoubanNewSearchUrl("Amazon", "", year, sort, "T"), defRegion: "west", defYear },
-        { url: buildDoubanNewSearchUrl("BBC", "", year, sort, "T"), defRegion: "west", defYear },
-      ];
+      return makeInterleavedPlan(
+        ["Amazon", "BBC"].map((t) => (st) => ({
+          url: buildDoubanNewSearchUrl(t, "", year, sort, "T", st),
+          defRegion: "west",
+          defYear,
+          expectedCount: 20,
+        })),
+        safePg,
+        "st_oth"
+      );
     }
-    if (!isDefaultYearAndSort) {
-      return [
-        { url: buildDoubanNewSearchUrl("Netflix", "", year, sort, "T"), defRegion: "west", defYear },
-        { url: buildDoubanNewSearchUrl("Disney+", "", year, sort, "T"), defRegion: "west", defYear },
-        { url: buildDoubanNewSearchUrl("HBO", "", year, sort, "T"), defRegion: "west", defYear },
-      ];
-    }
-    return [
-      {
-        url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_american/items?start=0&count=40",
+    return makeInterleavedPlan(
+      ["Netflix", "Disney+", "HBO", "Apple TV+"].map((t) => (st) => ({
+        url: buildDoubanNewSearchUrl(t, "", year, sort, "T", st),
         defRegion: "west",
-        defYear: "",
-      },
-      { url: buildDoubanNewSearchUrl("Netflix", "", year, sort, "T"), defRegion: "west", defYear },
-      { url: buildDoubanNewSearchUrl("Disney+", "", year, sort, "T"), defRegion: "west", defYear },
-    ];
+        defYear,
+        expectedCount: 20,
+      })),
+      safePg,
+      "st_all"
+    );
   }
 
   // Whenever user picks a specific year OR non-default sort, query Douban new_search_subjects natively!
@@ -3836,118 +3905,318 @@ function getDoubanSpecs(kind, region, sub = "all", year = "all", sort = "hot") {
         ? "动画"
         : "电视剧";
     const rBucket = region === "all" ? "other" : region;
-    return countriesForRegion(region).map((country) => ({
-      url: buildDoubanNewSearchUrl(baseTag, country, year, sort, "T"),
-      defRegion: rBucket,
-      defYear,
-    }));
+    const countries = countriesForRegion(region);
+    if (countries.length === 1) {
+      return makeSequentialPlan(baseTag, countries[0], rBucket, "T", safePg, "flt");
+    }
+    return makeInterleavedPlan(
+      countries.map((c) => (st) => ({
+        url: buildDoubanNewSearchUrl(baseTag, c, year, sort, "T", st),
+        defRegion: rBucket,
+        defYear,
+        expectedCount: 20,
+      })),
+      safePg,
+      "flt"
+    );
   }
 
   if (kind === "movie") {
     if (region === "cn") {
-      return [{ url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E5%8D%8E%E8%AF%AD&sort=recommend&page_limit=50&page_start=0", defRegion: "cn" }];
+      const chunkIdx = Math.floor((safePg - 1) / 2);
+      const pageInChunk = (safePg - 1) % 2;
+      return {
+        specs: [{ url: `https://movie.douban.com/j/search_subjects?type=movie&tag=%E5%8D%8E%E8%AF%AD&sort=recommend&page_limit=40&page_start=${chunkIdx * 40}`, defRegion: "cn", defYear: "", expectedCount: 40 }],
+        pagesPerChunk: 2,
+        pageInChunk,
+        chunkIdx,
+        sequential: true,
+        fallbackContinues: false,
+        modeKey: "mv_cn",
+      };
     }
     if (region === "hk_tw") {
-      return [
-        { url: buildDoubanNewSearchUrl("电影", "中国香港", year, sort, "T"), defRegion: "hk_tw", defYear },
-        { url: buildDoubanNewSearchUrl("电影", "中国台湾", year, sort, "T"), defRegion: "hk_tw", defYear },
-      ];
+      return makeInterleavedPlan(
+        ["中国香港", "中国台湾"].map((c) => (st) => ({
+          url: buildDoubanNewSearchUrl("电影", c, year, sort, "T", st),
+          defRegion: "hk_tw",
+          defYear,
+          expectedCount: 20,
+        })),
+        safePg,
+        "mv_hktw"
+      );
     }
     if (region === "jp_kr") {
-      return [
-        { url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E9%9F%A9%E5%9B%BD&sort=recommend&page_limit=30&page_start=0", defRegion: "jp_kr" },
-        { url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E6%97%A5%E6%9C%AC&sort=recommend&page_limit=30&page_start=0", defRegion: "jp_kr" },
-      ];
+      return makeInterleavedPlan(
+        ["%E9%9F%A9%E5%9B%BD", "%E6%97%A5%E6%9C%AC"].map((encTag) => (st) => ({
+          url: `https://movie.douban.com/j/search_subjects?type=movie&tag=${encTag}&sort=recommend&page_limit=20&page_start=${st}`,
+          defRegion: "jp_kr",
+          defYear: "",
+          expectedCount: 20,
+        })),
+        safePg,
+        "mv_jpkr"
+      );
     }
     if (region === "west") {
-      return [{ url: "https://movie.douban.com/j/search_subjects?type=movie&tag=%E6%AC%A7%E7%BE%8E&sort=recommend&page_limit=50&page_start=0", defRegion: "west" }];
+      const chunkIdx = Math.floor((safePg - 1) / 2);
+      const pageInChunk = (safePg - 1) % 2;
+      return {
+        specs: [{ url: `https://movie.douban.com/j/search_subjects?type=movie&tag=%E6%AC%A7%E7%BE%8E&sort=recommend&page_limit=40&page_start=${chunkIdx * 40}`, defRegion: "west", defYear: "", expectedCount: 40 }],
+        pagesPerChunk: 2,
+        pageInChunk,
+        chunkIdx,
+        sequential: true,
+        fallbackContinues: false,
+        modeKey: "mv_west",
+      };
     }
-    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/movie_hot_gaia/items?start=0&count=50", defRegion: "other" }];
+    if (safePg <= 16) {
+      const chunkIdx = Math.floor((safePg - 1) / 2);
+      const pageInChunk = (safePg - 1) % 2;
+      return {
+        specs: [{ url: `https://m.douban.com/rexxar/api/v2/subject_collection/movie_hot_gaia/items?start=${chunkIdx * 40}&count=40`, defRegion: "other", defYear: "", expectedCount: 40 }],
+        pagesPerChunk: 2,
+        pageInChunk,
+        chunkIdx,
+        sequential: true,
+        fallbackContinues: true,
+        modeKey: "rexxar",
+      };
+    }
+    return makeSequentialPlan("电影", "", "other", "T", safePg - 16, "deep");
   }
 
   if (kind === "variety") {
-    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_variety_show/items?start=0&count=50", defRegion: "other" }];
+    if (safePg <= 3) {
+      return {
+        specs: [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_variety_show/items?start=0&count=60", defRegion: "other", defYear: "", expectedCount: 60 }],
+        pagesPerChunk: 3,
+        pageInChunk: safePg - 1,
+        chunkIdx: 0,
+        sequential: true,
+        fallbackContinues: true,
+        modeKey: "rexxar",
+      };
+    }
+    return makeSequentialPlan("综艺", "", "other", "T", safePg - 3, "deep");
   }
 
   if (kind === "anime") {
-    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_animation/items?start=0&count=50", defRegion: "other" }];
+    if (safePg <= 1) {
+      return {
+        specs: [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_animation/items?start=0&count=20", defRegion: "other", defYear: "", expectedCount: 20 }],
+        pagesPerChunk: 1,
+        pageInChunk: 0,
+        chunkIdx: 0,
+        sequential: true,
+        fallbackContinues: true,
+        modeKey: "rexxar",
+      };
+    }
+    return makeSequentialPlan("动画", "", "other", "T", safePg - 1, "deep");
   }
 
   // Default kind === "tv"
   if (region === "cn") {
-    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_domestic/items?start=0&count=50", defRegion: "cn" }];
+    if (safePg <= 2) {
+      return {
+        specs: [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_domestic/items?start=0&count=40", defRegion: "cn", defYear: "", expectedCount: 40 }],
+        pagesPerChunk: 2,
+        pageInChunk: safePg - 1,
+        chunkIdx: 0,
+        sequential: true,
+        fallbackContinues: true,
+        modeKey: "rexxar",
+      };
+    }
+    return makeSequentialPlan("电视剧", "中国大陆", "cn", "T", safePg - 2, "deep");
   }
   if (region === "hk_tw") {
-    return [
-      { url: "https://movie.douban.com/j/search_subjects?type=tv&tag=%E6%B8%AF%E5%89%A7&sort=recommend&page_limit=30&page_start=0", defRegion: "hk_tw" },
-      { url: "https://movie.douban.com/j/search_subjects?type=tv&tag=%E5%8F%B0%E5%89%A7&sort=recommend&page_limit=30&page_start=0", defRegion: "hk_tw" },
-    ];
+    return makeInterleavedPlan(
+      ["%E6%B8%AF%E5%89%A7", "%E5%8F%B0%E5%89%A7"].map((encTag) => (st) => ({
+        url: `https://movie.douban.com/j/search_subjects?type=tv&tag=${encTag}&sort=recommend&page_limit=20&page_start=${st}`,
+        defRegion: "hk_tw",
+        defYear: "",
+        expectedCount: 20,
+      })),
+      safePg,
+      "tv_hktw"
+    );
   }
   if (region === "jp_kr") {
-    return [
-      { url: "https://movie.douban.com/j/search_subjects?type=tv&tag=%E9%9F%A9%E5%89%A7&sort=recommend&page_limit=30&page_start=0", defRegion: "jp_kr" },
-      { url: "https://movie.douban.com/j/search_subjects?type=tv&tag=%E6%97%A5%E5%89%A7&sort=recommend&page_limit=30&page_start=0", defRegion: "jp_kr" },
-    ];
+    return makeInterleavedPlan(
+      ["%E9%9F%A9%E5%89%A7", "%E6%97%A5%E5%89%A7"].map((encTag) => (st) => ({
+        url: `https://movie.douban.com/j/search_subjects?type=tv&tag=${encTag}&sort=recommend&page_limit=20&page_start=${st}`,
+        defRegion: "jp_kr",
+        defYear: "",
+        expectedCount: 20,
+      })),
+      safePg,
+      "tv_jpkr"
+    );
   }
   if (region === "west") {
-    return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_american/items?start=0&count=50", defRegion: "west" }];
+    if (safePg <= 2) {
+      return {
+        specs: [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_american/items?start=0&count=40", defRegion: "west", defYear: "", expectedCount: 40 }],
+        pagesPerChunk: 2,
+        pageInChunk: safePg - 1,
+        chunkIdx: 0,
+        sequential: true,
+        fallbackContinues: true,
+        modeKey: "rexxar",
+      };
+    }
+    return makeInterleavedPlan(
+      ["美国", "英国"].map((c) => (st) => ({
+        url: buildDoubanNewSearchUrl("电视剧", c, "all", "hot", "T", st),
+        defRegion: "west",
+        defYear,
+        expectedCount: 20,
+      })),
+      safePg - 2,
+      "deep"
+    );
   }
-  return [{ url: "https://m.douban.com/rexxar/api/v2/subject_collection/tv_hot/items?start=0&count=50", defRegion: "other" }];
+
+  if (safePg <= 10) {
+    const chunkIdx = Math.floor((safePg - 1) / 2);
+    const pageInChunk = (safePg - 1) % 2;
+    return {
+      specs: [{ url: `https://m.douban.com/rexxar/api/v2/subject_collection/tv_hot/items?start=${chunkIdx * 40}&count=40`, defRegion: "other", defYear: "", expectedCount: 40 }],
+      pagesPerChunk: 2,
+      pageInChunk,
+      chunkIdx,
+      sequential: true,
+      fallbackContinues: true,
+      modeKey: "rexxar",
+    };
+  }
+  return makeSequentialPlan("电视剧", "", "other", "T", safePg - 10, "deep");
 }
 
-async function fetchDoubanHotPool(kind, region, sub = "all", year = "all", sort = "hot") {
-  const cacheKey = `${kind}:${region}:${sub}:${year}:${sort}`;
+async function fetchDoubanHotPool(kind, region, sub = "all", year = "all", sort = "hot", pg = 1) {
+  const plan = getDoubanPagePlan(kind, region, sub, year, sort, pg);
+  if (!plan.specs.length) {
+    return {
+      items: [],
+      pageInChunk: plan.pageInChunk,
+      pagesPerChunk: plan.pagesPerChunk,
+      anyBatchFull: false,
+      fallbackContinues: Boolean(plan.fallbackContinues),
+    };
+  }
+
+  const cacheKey = `${kind}:${region}:${sub}:${year}:${sort}:${plan.modeKey || "std"}:c${plan.chunkIdx}`;
   const now = Date.now();
   const hit = hotDiscoverCache.get(cacheKey);
   if (hit && now < hit.expiresAt) {
-    return hit.items;
+    return {
+      items: hit.items,
+      pageInChunk: plan.pageInChunk,
+      pagesPerChunk: plan.pagesPerChunk,
+      anyBatchFull: hit.anyBatchFull,
+      fallbackContinues: Boolean(plan.fallbackContinues),
+    };
   }
 
-  const specs = getDoubanSpecs(kind, region, sub, year, sort);
-  if (!specs.length) {
-    return [];
-  }
+  const batchResults = await Promise.all(
+    plan.specs.map(async (spec) => {
+      const referer =
+        spec.url.indexOf("m.douban.com") !== -1
+          ? "https://m.douban.com/tv/"
+          : spec.url.indexOf("new_search_subjects") !== -1
+          ? "https://movie.douban.com/tag/"
+          : "https://movie.douban.com/tv/";
+      try {
+        const resp = await fetchWithTimeout(
+          spec.url,
+          {
+            redirect: "follow",
+            headers: {
+              "User-Agent":
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+              Referer: referer,
+              Accept: "application/json, text/plain, */*",
+            },
+          },
+          5000
+        );
+        if (!resp.ok) return { parsed: [], spec, total: 0 };
+        const data = await resp.json();
+        const parsed = parseDoubanHotItems(data, spec.defRegion, spec.defYear || "");
+        const rexxarTotal = Number(data && data.total ? data.total : 0);
+        return { parsed, spec, total: rexxarTotal };
+      } catch (_e) {
+        return { parsed: [], spec, total: 0 };
+      }
+    })
+  );
+
   const merged = [];
   const seenTitles = new Set();
+  const pushUnique = (item) => {
+    const normTitle = item.title.toLowerCase();
+    if (seenTitles.has(normTitle)) return;
+    seenTitles.add(normTitle);
+    item.hotRank = merged.length;
+    merged.push(item);
+  };
 
-  for (let i = 0; i < specs.length; i++) {
-    const spec = specs[i];
-    const referer =
-      spec.url.indexOf("m.douban.com") !== -1
-        ? "https://m.douban.com/tv/"
-        : spec.url.indexOf("new_search_subjects") !== -1
-        ? "https://movie.douban.com/tag/"
-        : "https://movie.douban.com/tv/";
-    const resp = await fetchWithTimeout(
-      spec.url,
-      {
-        redirect: "follow",
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
-          Referer: referer,
-          Accept: "application/json, text/plain, */*",
-        },
-      },
-      5000
-    );
-    if (!resp.ok) continue;
-    const data = await resp.json();
-    const parsed = parseDoubanHotItems(data, spec.defRegion, spec.defYear || "");
-    for (let j = 0; j < parsed.length; j++) {
-      const item = parsed[j];
-      const normTitle = item.title.toLowerCase();
-      if (seenTitles.has(normTitle)) continue;
-      seenTitles.add(normTitle);
-      item.hotRank = merged.length;
-      merged.push(item);
+  if (plan.sequential) {
+    for (let i = 0; i < batchResults.length; i++) {
+      const list = batchResults[i].parsed;
+      for (let j = 0; j < list.length; j++) {
+        pushUnique(list[j]);
+      }
+    }
+  } else {
+    let maxLen = 0;
+    for (let i = 0; i < batchResults.length; i++) {
+      if (batchResults[i].parsed.length > maxLen) {
+        maxLen = batchResults[i].parsed.length;
+      }
+    }
+    for (let r = 0; r < maxLen; r++) {
+      for (let s = 0; s < batchResults.length; s++) {
+        const list = batchResults[s].parsed;
+        if (r < list.length) {
+          pushUnique(list[r]);
+        }
+      }
     }
   }
 
-  if (merged.length > 0) {
-    hotDiscoverCache.set(cacheKey, { expiresAt: now + DOUBAN_HOT_CACHE_TTL_MS, items: merged });
+  let anyBatchFull = false;
+  if (plan.sequential && batchResults.length > 1) {
+    const last = batchResults[batchResults.length - 1];
+    const threshold = Math.min(15, Math.floor((last.spec.expectedCount || 20) * 0.75));
+    anyBatchFull = last.parsed.length >= threshold;
+  } else {
+    anyBatchFull = batchResults.some((b) => {
+      const expected = b.spec.expectedCount || 20;
+      const threshold = Math.min(15, Math.floor(expected * 0.75));
+      if (b.parsed.length >= threshold) return true;
+      const mStart = /[?&]start=(\d+)/.exec(b.spec.url);
+      if (b.total > 0 && mStart) {
+        return b.total > Number(mStart[1]) + expected;
+      }
+      return false;
+    });
   }
-  return merged;
+
+  if (merged.length > 0) {
+    hotDiscoverCache.set(cacheKey, { expiresAt: now + DOUBAN_HOT_CACHE_TTL_MS, items: merged, anyBatchFull });
+  }
+  return {
+    items: merged,
+    pageInChunk: plan.pageInChunk,
+    pagesPerChunk: plan.pagesPerChunk,
+    anyBatchFull,
+    fallbackContinues: Boolean(plan.fallbackContinues),
+  };
 }
 
 function matchMacCmsClassForDiscover(typeName, kind, region, sub = "all") {
@@ -4024,7 +4293,7 @@ async function fetchKidsKeywordSafeFallback(sources, workerOrigin, token, env, s
   const blockedRegex = buildBlockedRegex(env);
   const adFilterEnabled = String(env.ENABLE_AD_FILTER || "true").toLowerCase() !== "false";
   const orderedCandidates = pickDiscoverCandidateSources(sources, "kids", sub).slice(0, 2);
-  if (!orderedCandidates.length) return [];
+  if (!orderedCandidates.length) return { items: [], pageCount: 1, total: 0 };
 
   const keywords = (KIDS_SAFE_KEYWORDS[sub] || KIDS_SAFE_KEYWORDS.all).slice(0, 4);
 
@@ -4067,17 +4336,18 @@ async function fetchKidsKeywordSafeFallback(sources, workerOrigin, token, env, s
       }
     }
     if (collected.length > 0) {
-      return rankHotMacCmsItems(collected, sort);
+      const ranked = rankHotMacCmsItems(collected, sort);
+      return { items: ranked, pageCount: 1, total: ranked.length };
     }
   }
-  return [];
+  return { items: [], pageCount: 1, total: 0 };
 }
 
 async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, region, year, sort, pg, sub = "all") {
   const blockedRegex = buildBlockedRegex(env);
   const adFilterEnabled = String(env.ENABLE_AD_FILTER || "true").toLowerCase() !== "false";
   const orderedCandidates = pickDiscoverCandidateSources(sources, kind, sub).slice(0, 3);
-  if (!orderedCandidates.length) return [];
+  if (!orderedCandidates.length) return { items: [], pageCount: 1, total: 0 };
 
   const applyRegionCheck = kind !== "kids" && kind !== "streaming" && region !== "all";
 
@@ -4107,6 +4377,8 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
     const tidTargets = targetTypeIds.length > 0 ? targetTypeIds.slice(0, 2) : [""];
     const startPg = targetTypeIds.length > 0 ? pg : Math.max(1, (pg - 1) * 2 + 1);
     const pagesPerTid = targetTypeIds.length > 1 ? 1 : 2;
+    let maxPageCount = 0;
+    let maxTotal = 0;
 
     for (let tIdx = 0; tIdx < tidTargets.length; tIdx++) {
       const tid = tidTargets[tIdx];
@@ -4114,6 +4386,8 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
       for (let p = startPg; p < startPg + pagesPerTid; p++) {
         const res = await queryUpstreamVod(candidate, ["ac=detail", `pg=${p}`].concat(typeParam), false);
         if (!res.ok || res.kind !== "json") break;
+        maxPageCount = Math.max(maxPageCount, Number(res.data.pagecount || 0));
+        maxTotal = Math.max(maxTotal, Number(res.data.total || 0));
         const cleaned = filterMacCmsJson(res.data, workerOrigin, token, {
           enableAdFilter: adFilterEnabled,
           blockedRegex,
@@ -4146,7 +4420,11 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
     }
 
     if (collected.length > 0) {
-      return rankHotMacCmsItems(collected, sort);
+      return {
+        items: rankHotMacCmsItems(collected, sort),
+        pageCount: maxPageCount,
+        total: maxTotal,
+      };
     }
   }
 
@@ -4154,7 +4432,7 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
     return fetchKidsKeywordSafeFallback(sources, workerOrigin, token, env, sub, sort);
   }
 
-  return [];
+  return { items: [], pageCount: 1, total: 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -4305,8 +4583,8 @@ export default {
 
       if (!skipDouban) {
         try {
-          const doubanPool = await fetchDoubanHotPool(kind, region, sub, year, sort);
-          let filtered = doubanPool.filter((it) => {
+          const pool = await fetchDoubanHotPool(kind, region, sub, year, sort, pg);
+          let filtered = pool.items.filter((it) => {
             if (kind === "kids" && KIDS_UNSAFE_TITLE_RE.test(it.title || "")) return false;
             if (kind !== "kids" && kind !== "streaming" && region !== "all" && it.region !== region) {
               return false;
@@ -4321,10 +4599,18 @@ export default {
             } else if (sort === "latest" || sort === "year_desc") {
               filtered = filtered.slice().sort((a, b) => (Number(b.year || 0) - Number(a.year || 0)) || (a.hotRank - b.hotRank));
             }
-            const startIdx = (pg - 1) * pageSize;
-            const pageItems = filtered
-              .slice(startIdx, startIdx + pageSize)
-              .map((it) => Object.assign({}, it, { cover: proxifyImageUrl(it.cover, basePrefix) }));
+          }
+
+          const startIdx = pool.pageInChunk * pageSize;
+          const pageItems = filtered
+            .slice(startIdx, startIdx + pageSize)
+            .map((it) => Object.assign({}, it, { cover: proxifyImageUrl(it.cover, basePrefix) }));
+
+          if (pageItems.length > 0 || (pg > 1 && pool.items.length === 0)) {
+            const hasMore =
+              pg < 30 &&
+              pageItems.length > 0 &&
+              ((startIdx + pageSize) < filtered.length || pool.anyBatchFull || pool.fallbackContinues);
             return jsonResponse(
               {
                 source: "douban",
@@ -4334,8 +4620,10 @@ export default {
                 year,
                 sort,
                 page: pg,
-                pageCount: Math.max(1, Math.ceil(filtered.length / pageSize)),
+                pageCount: hasMore ? pg + 1 : pg,
                 total: filtered.length,
+                totalKnown: false,
+                hasMore,
                 items: pageItems,
               },
               200,
@@ -4348,7 +4636,7 @@ export default {
       }
 
       try {
-        const fallbackItems = await fetchMacCmsHotFallback(
+        const fallbackRes = await fetchMacCmsHotFallback(
           sources,
           workerOrigin,
           activeToken,
@@ -4360,6 +4648,13 @@ export default {
           pg,
           sub
         );
+        const fallbackItems = Array.isArray(fallbackRes && fallbackRes.items) ? fallbackRes.items : [];
+        const realPageCount = Math.max(
+          pg,
+          (fallbackRes && fallbackRes.pageCount) || (fallbackItems.length >= pageSize ? pg + 1 : pg)
+        );
+        const totalKnown = Boolean(fallbackRes && fallbackRes.pageCount > 0);
+        const hasMore = pg < realPageCount;
         return jsonResponse(
           {
             source: "maccms-hot",
@@ -4369,8 +4664,10 @@ export default {
             year,
             sort,
             page: pg,
-            pageCount: fallbackItems.length >= pageSize ? pg + 1 : pg,
-            total: fallbackItems.length,
+            pageCount: realPageCount,
+            total: (fallbackRes && fallbackRes.total) || fallbackItems.length,
+            totalKnown,
+            hasMore,
             items: fallbackItems
               .slice(0, pageSize)
               .map((it) => Object.assign({}, it, { cover: proxifyImageUrl(it.cover, basePrefix) })),
