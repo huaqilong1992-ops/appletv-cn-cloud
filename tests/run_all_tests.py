@@ -396,48 +396,65 @@ assert(
 var kidsPlan1 = getDoubanPagePlan("kids", "all", "all", "all", "hot", 1);
 var kidsPlan3 = getDoubanPagePlan("kids", "all", "all", "all", "hot", 3);
 assert(
-  kidsPlan1.chunkIdx === 0 && kidsPlan1.pageInChunk === 0 &&
-  kidsPlan1.specs.length === 2 &&
-  kidsPlan1.specs[0].url.indexOf("start=0") !== -1 &&
-  kidsPlan1.specs[1].url.indexOf("start=20") !== -1,
-  "kids/all pg=1 plan should fetch start=0 and start=20"
+  kidsPlan1.specs.length === 1 &&
+  kidsPlan1.pageInChunk === 0 &&
+  kidsPlan1.specs[0].url.indexOf("start=0") !== -1,
+  "kids/all pg=1 plan should fetch single spec at start=0"
 );
 assert(
-  kidsPlan3.chunkIdx === 1 && kidsPlan3.pageInChunk === 0 &&
-  kidsPlan3.specs[0].url.indexOf("start=40") !== -1 &&
-  kidsPlan3.specs[1].url.indexOf("start=60") !== -1,
-  "kids/all pg=3 plan should fetch start=40 and start=60"
+  kidsPlan3.specs.length === 1 &&
+  kidsPlan3.pageInChunk === 0 &&
+  kidsPlan3.specs[0].url.indexOf("start=40") !== -1,
+  "kids/all pg=3 plan should fetch single spec at start=40"
 );
 
+var disneyKidsPlan1 = getDoubanPagePlan("kids", "all", "disney", "all", "hot", 1);
+var disneyKidsPlan2 = getDoubanPagePlan("kids", "all", "disney", "all", "hot", 2);
 var disneyKidsPlan3 = getDoubanPagePlan("kids", "all", "disney", "all", "hot", 3);
 assert(
-  disneyKidsPlan3.specs.length === 2 &&
+  disneyKidsPlan1.specs.length === 1 &&
+  disneyKidsPlan1.specs[0].url.indexOf(encodeURIComponent("皮克斯")) !== -1 &&
+  disneyKidsPlan1.specs[0].url.indexOf("genres=" + encodeURIComponent("动画")) !== -1 &&
+  disneyKidsPlan1.specs[0].url.indexOf("start=0") !== -1 &&
+  disneyKidsPlan2.specs.length === 1 &&
+  disneyKidsPlan2.specs[0].url.indexOf(encodeURIComponent("迪士尼")) !== -1 &&
+  disneyKidsPlan2.specs[0].url.indexOf("genres=" + encodeURIComponent("动画")) !== -1 &&
+  disneyKidsPlan2.specs[0].url.indexOf("start=0") !== -1 &&
+  disneyKidsPlan3.specs.length === 1 &&
+  disneyKidsPlan3.specs[0].url.indexOf(encodeURIComponent("皮克斯")) !== -1 &&
   disneyKidsPlan3.specs[0].url.indexOf("genres=" + encodeURIComponent("动画")) !== -1 &&
-  disneyKidsPlan3.specs[0].url.indexOf("start=20") !== -1 &&
-  disneyKidsPlan3.specs[1].url.indexOf("genres=" + encodeURIComponent("动画")) !== -1 &&
-  disneyKidsPlan3.specs[1].url.indexOf("start=20") !== -1,
-  "kids/disney pg=3 must query 2 specs with genres=动画 at start=20"
+  disneyKidsPlan3.specs[0].url.indexOf("start=20") !== -1,
+  "kids/disney must round-robin 皮克斯/迪士尼 with genres=动画 and 1 spec per page"
 );
 
 var streamPlan1 = getDoubanPagePlan("streaming", "all", "all", "all", "hot", 1);
+var streamPlan2 = getDoubanPagePlan("streaming", "all", "all", "all", "hot", 2);
 var streamPlan5 = getDoubanPagePlan("streaming", "all", "all", "all", "hot", 5);
 assert(
-  streamPlan1.specs.length === 4 &&
+  streamPlan1.specs.length === 1 &&
+  streamPlan1.specs[0].url.indexOf("tags=Netflix") !== -1 &&
   streamPlan1.specs[0].url.indexOf("start=0") !== -1 &&
-  streamPlan5.specs.length === 4 &&
+  streamPlan2.specs.length === 1 &&
+  streamPlan2.specs[0].url.indexOf("tags=Disney") !== -1 &&
+  streamPlan2.specs[0].url.indexOf("start=0") !== -1 &&
+  streamPlan5.specs.length === 1 &&
+  streamPlan5.specs[0].url.indexOf("tags=Netflix") !== -1 &&
   streamPlan5.specs[0].url.indexOf("start=20") !== -1,
-  "streaming/all must interleave 4 platform specs and advance start offset on pg=5"
+  "streaming/all must round-robin 1 platform per page and advance start offset on pg=5"
 );
 
 var tvCnPlan1 = getDoubanPagePlan("tv", "cn", "all", "all", "hot", 1);
 var tvCnPlan3 = getDoubanPagePlan("tv", "cn", "all", "all", "hot", 3);
 assert(
   tvCnPlan1.fallbackContinues === true &&
+  tvCnPlan1.specs.length === 1 &&
   tvCnPlan1.specs[0].url.indexOf("tv_domestic") !== -1 &&
+  tvCnPlan1.specs[0].url.indexOf("start=0&count=20") !== -1 &&
+  tvCnPlan3.specs.length === 1 &&
   tvCnPlan3.specs[0].url.indexOf("new_search_subjects") !== -1 &&
   tvCnPlan3.specs[0].url.indexOf(encodeURIComponent("中国大陆")) !== -1 &&
   tvCnPlan3.specs[0].url.indexOf("start=0") !== -1,
-  "tv/cn must use tv_domestic on pg=1 with fallbackContinues and switch to new_search_subjects on pg=3"
+  "tv/cn must use tv_domestic count=20 on pg=1 with fallbackContinues and switch to new_search_subjects on pg=3"
 );
 
 var doubanParsed = parseDoubanHotItems({
