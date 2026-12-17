@@ -37,5 +37,6 @@ jobs:
             echo "No playlist changes to commit."
           else
             git commit -m "chore(iptv): update minimalist iPlayTV M3U playlist"
+            git pull --rebase origin main || true
             git push
           fi

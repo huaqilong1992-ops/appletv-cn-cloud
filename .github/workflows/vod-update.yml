@@ -37,5 +37,6 @@ jobs:
             echo "No VOD source changes to commit."
           else
             git commit -m "chore(vod): update verified healthy VOD sources"
+            git pull --rebase origin main || true
             git push
           fi

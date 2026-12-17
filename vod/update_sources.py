@@ -19,6 +19,27 @@ import urllib.parse
 import urllib.request
 
 NO_M3U8_HINT_RE = re.compile(r"(?:^|/)(?:from/(?:kuaikan|zuidam3u8|wjm3u8)|.*\.xml$)", re.IGNORECASE)
+ADULT_CLASS_RE = re.compile(
+    r"(?:伦理|福利|写真|里番|成人|情色|午夜|无码|有码|自拍|偷拍|日韩精品|欧美精品|国产精品|中文字幕|传媒|主播|丝袜|女优|三级|理论|人妻|乱伦|18\+|AV)",
+    re.IGNORECASE,
+)
+NORMAL_CLASS_RE = re.compile(
+    r"(?:电影|动作|喜剧|科幻|恐怖|剧情|爱情|连续剧|电视剧|国产剧|港台|欧美|日韩|综艺|动漫|动画|纪录片|少儿)",
+    re.IGNORECASE,
+)
+
+
+def _is_adult_site_classes(class_names):
+    """Detects adult-only VOD sites by inspecting category names."""
+    if not class_names:
+        return False
+    adult_hits = sum(1 for name in class_names if ADULT_CLASS_RE.search(name))
+    normal_hits = sum(1 for name in class_names if NORMAL_CLASS_RE.search(name))
+    if adult_hits >= 3 and normal_hits == 0:
+        return True
+    if adult_hits > 0 and adult_hits / max(len(class_names), 1) >= 0.4:
+        return True
+    return False
 
 
 def normalize_vod_base_api(raw_url):
@@ -172,6 +193,13 @@ def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=Non
         code, body = get_fn(json_list_url, timeout_seconds)
         if 200 <= code < 300 and body.lstrip().startswith("{"):
             parsed = json.loads(body)
+            class_names = [
+                str(c.get("type_name") or "")
+                for c in (parsed.get("class") or [])
+                if isinstance(c, dict)
+            ]
+            if _is_adult_site_classes(class_names):
+                return {"ok": False, "reason": "adult_content_site_blocked"}
             lst = parsed.get("list")
             if isinstance(lst, list) and len(lst) > 0:
                 if require_m3u8:
@@ -190,6 +218,9 @@ def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=Non
         xml_list_url = _append_query(xml_base, "ac=list&pg=1")
         code, body = get_fn(xml_list_url, timeout_seconds)
         if 200 <= code < 300 and "<video" in body.lower():
+            xml_classes = re.findall(r"<ty\b[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?</ty>", body, re.IGNORECASE)
+            if _is_adult_site_classes([c.strip() for c in xml_classes]):
+                return {"ok": False, "reason": "adult_content_site_blocked"}
             if require_m3u8:
                 detail_url = _append_query(xml_base, "ac=detail&pg=1")
                 d_code, d_body = get_fn(detail_url, timeout_seconds)

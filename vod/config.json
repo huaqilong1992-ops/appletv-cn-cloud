@@ -9,7 +9,7 @@
       "url": "https://raw.githubusercontent.com/qoli/syncnext-api/main/sources.json"
     }
   ],
-  "blocklist_regex": "18\\+|成人|伦理|福利|写真|里番|色|AV|探探|森林|奥斯卡|影库|草榴|麻豆|抖阴|老鸭|丝袜|女优|黄",
+  "blocklist_regex": "🔞|18\\+|成人|伦理|福利|写真|里番|色|AV|探探|森林|奥斯卡|影库|草榴|麻豆|抖阴|老鸭|丝袜|女优|黄|155|jkun|玉兔|淫|蜜桃|香蕉|杏吧|丝瓜|乐播|大地|老湿|辣椒|桃花|精东|天美|星空|糖心|91|羞羞|大奶|性爱|偷拍|无码|有码",
   "probe": {
     "timeout_seconds": 6,
     "max_workers": 12,

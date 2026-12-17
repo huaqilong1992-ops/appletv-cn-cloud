@@ -101,6 +101,28 @@ class TestVodUpdateSources(unittest.TestCase):
         self.assertTrue(res_xml["ok"])
         self.assertEqual(res_xml["format"], "xml")
 
+    def test_adult_site_blocked_by_category_inspection(self):
+        def adult_fetch(url, _timeout):
+            if "ac=list" in url:
+                return 200, json.dumps(
+                    {
+                        "class": [
+                            {"type_id": 1, "type_name": "国产精品"},
+                            {"type_id": 2, "type_name": "日韩无码"},
+                            {"type_id": 3, "type_name": "欧美精品"},
+                        ],
+                        "list": [{"vod_id": 99}],
+                    }
+                )
+            return 200, "{}"
+
+        res = update_sources.probe_vod_source(
+            "https://innocent-looking-domain.example/api.php/provide/vod",
+            fetcher=adult_fetch,
+        )
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["reason"], "adult_content_site_blocked")
+
 
 if __name__ == "__main__":
     unittest.main()
