@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-17T05:37:40Z",
+  "generated_at_utc": "2026-12-17T20:33:41Z",
   "epg_url": "https://epg.112114.xyz/pp.xml",
   "ipv6_mode": "ipv4_only",
   "probe_mode": "smart",
@@ -10,11 +10,11 @@
     "dropped_duplicate_url": 68,
     "dropped_unmatched": 2531,
     "dropped_ipv6_policy": 11,
-    "dropped_dead_probe": 87,
+    "dropped_dead_probe": 86,
     "kept_streams": 137,
     "unique_channels": 49,
-    "reachable_streams": 113,
-    "fallback_unverified_streams": 24,
+    "reachable_streams": 112,
+    "fallback_unverified_streams": 25,
     "groups": {
       "央视": 50,
       "卫视": 42,
