@@ -278,6 +278,18 @@ assert(fwdManifest.widgets.length === 1 && fwdManifest.widgets[0].url === origin
 var fwdJs = buildForwardWidgetJs(DEFAULT_SOURCES, origin, token);
 assert(fwdJs.indexOf("WidgetMetadata") !== -1 && fwdJs.indexOf("loadVodList") !== -1, "Forward widget JS invalid");
 
+// 7. Web Cinema HTML5 UI & inline <script> syntax verification
+var webHtml = buildWebPlayerHtml(origin, token);
+assert(webHtml.indexOf("<!DOCTYPE html>") === 0, "Web player must start with HTML5 doctype");
+assert(webHtml.indexOf(origin + "/t/" + token) !== -1, "Web player must embed path-token BASE");
+assert(webHtml.indexOf("/iptv/iplaytv.m3u") !== -1 && webHtml.indexOf("hls.min.js") !== -1, "Web player missing IPTV or hls.js fallback");
+var scriptOpen = webHtml.indexOf("<script>");
+var scriptClose = webHtml.lastIndexOf("</" + "script>");
+assert(scriptOpen !== -1 && scriptClose > scriptOpen, "Missing inline script block in Web player");
+var inlineJs = webHtml.slice(scriptOpen + 8, scriptClose);
+// Validate browser JS parses cleanly with zero syntax errors
+new Function(inlineJs);
+
 "ALL WORKER JS TESTS PASSED";
 """
 

@@ -91,9 +91,10 @@ appletv-cn-cloud/
 1. **推送代码到 GitHub**并启用 Actions 读写权限（`iptv-update.yml` 与 `vod-update.yml` 每日自动维护健康源与直播单）。
 2. **部署 Cloudflare Worker**：配置 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID` 触发 `deploy-worker.yml`，并在 Worker Secrets 中设置 `ACCESS_TOKEN`。
 3. **自动读取远程健康源**：Worker 默认通过 `VOD_SOURCES_URL` 自动拉取 `dist/vod-sources.json` 并通过 `/vod/auto` 提供实时故障切换。
-4. **导入 Apple TV**：
-   - **iPlayTV**：填入 `https://<你的Worker域名>/t/<你的口令>/iptv/iplaytv.m3u`。
-   - **Syncnext**：填入 `https://<你的Worker域名>/t/<你的口令>/syncnext/sources.json`。
+4. **导入 Apple TV / Mac / iPad**：
+   - **Apple TV iPlayTV**：填入 `https://<你的Worker域名>/t/<你的口令>/iptv/iplaytv.m3u`。
+   - **Apple TV Syncnext**：填入 `https://<你的Worker域名>/t/<你的口令>/syncnext/sources.json`。
+   - **Mac / iPad 浏览器免装 App 观影**：直接打开 `https://<你的Worker域名>/t/<你的口令>/web`（推荐 Safari 原生播放）。
 
 详细图文操作步骤、网络分流注意事项与常见问题排查请直接阅读 [APPLETV-SETUP-GUIDE.md](file:///Users/huaqilong/.gemini/antigravity/scratch/appletv-cn-cloud/docs/APPLETV-SETUP-GUIDE.md)。
 
