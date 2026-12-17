@@ -1,0 +1,98 @@
+{
+  "epg_url": "https://epg.112114.xyz/pp.xml",
+  "upstream_m3u_urls": [
+    "https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u",
+    "https://raw.githubusercontent.com/suxuang/myIPTV/main/ipv4.m3u",
+    "https://raw.githubusercontent.com/Kimentanm/aptv/master/m3u/iptv.m3u",
+    "https://raw.githubusercontent.com/YanG-1989/m3u/main/Gather.m3u"
+  ],
+  "ipv6_mode": "ipv4_only",
+  "max_streams_per_channel": 3,
+  "probe": {
+    "enabled": true,
+    "mode": "smart",
+    "timeout_seconds": 5,
+    "max_workers": 16,
+    "use_ffprobe": false
+  },
+  "blocklist_regex": "购物|导视|测试|成人|午夜|情色|赌博|博彩|宣传|广告|轮播|CGTN外语|电台|广播",
+  "groups": [
+    {
+      "name": "央视",
+      "channels": [
+        { "canonical": "CCTV-1", "aliases": ["CCTV1", "CCTV-1", "CCTV1综合", "CCTV-1综合", "CCTV 1"] },
+        { "canonical": "CCTV-2", "aliases": ["CCTV2", "CCTV-2", "CCTV2财经", "CCTV-2财经"] },
+        { "canonical": "CCTV-3", "aliases": ["CCTV3", "CCTV-3", "CCTV3综艺", "CCTV-3综艺"] },
+        { "canonical": "CCTV-4", "aliases": ["CCTV4", "CCTV-4", "CCTV4中文国际", "CCTV-4中文国际"] },
+        { "canonical": "CCTV-5", "aliases": ["CCTV5", "CCTV-5", "CCTV5体育", "CCTV-5体育"] },
+        { "canonical": "CCTV-5+", "aliases": ["CCTV5+", "CCTV-5+", "CCTV5体育赛事", "CCTV-5+体育赛事"] },
+        { "canonical": "CCTV-6", "aliases": ["CCTV6", "CCTV-6", "CCTV6电影", "CCTV-6电影"] },
+        { "canonical": "CCTV-7", "aliases": ["CCTV7", "CCTV-7", "CCTV7国防军事", "CCTV-7国防军事"] },
+        { "canonical": "CCTV-8", "aliases": ["CCTV8", "CCTV-8", "CCTV8电视剧", "CCTV-8电视剧"] },
+        { "canonical": "CCTV-10", "aliases": ["CCTV10", "CCTV-10", "CCTV10科教", "CCTV-10科教"] },
+        { "canonical": "CCTV-11", "aliases": ["CCTV11", "CCTV-11", "CCTV11戏曲", "CCTV-11戏曲"] },
+        { "canonical": "CCTV-12", "aliases": ["CCTV12", "CCTV-12", "CCTV12社会与法", "CCTV-12社会与法"] },
+        { "canonical": "CCTV-13", "aliases": ["CCTV13", "CCTV-13", "CCTV13新闻", "CCTV-13新闻"] },
+        { "canonical": "CCTV-15", "aliases": ["CCTV15", "CCTV-15", "CCTV15音乐", "CCTV-15音乐"] },
+        { "canonical": "CCTV-16", "aliases": ["CCTV16", "CCTV-16", "CCTV16奥林匹克", "CCTV-16奥林匹克"] },
+        { "canonical": "CCTV-17", "aliases": ["CCTV17", "CCTV-17", "CCTV17农业农村", "CCTV-17农业农村"] },
+        { "canonical": "CCTV-4K", "aliases": ["CCTV4K", "CCTV-4K", "CCTV4K超高清", "CCTV-4K超高清"] }
+      ]
+    },
+    {
+      "name": "卫视",
+      "channels": [
+        { "canonical": "湖南卫视", "aliases": ["湖南卫视"] },
+        { "canonical": "浙江卫视", "aliases": ["浙江卫视"] },
+        { "canonical": "东方卫视", "aliases": ["东方卫视"] },
+        { "canonical": "江苏卫视", "aliases": ["江苏卫视"] },
+        { "canonical": "北京卫视", "aliases": ["北京卫视"] },
+        { "canonical": "广东卫视", "aliases": ["广东卫视"] },
+        { "canonical": "深圳卫视", "aliases": ["深圳卫视"] },
+        { "canonical": "山东卫视", "aliases": ["山东卫视"] },
+        { "canonical": "安徽卫视", "aliases": ["安徽卫视"] },
+        { "canonical": "四川卫视", "aliases": ["四川卫视"] },
+        { "canonical": "湖北卫视", "aliases": ["湖北卫视"] },
+        { "canonical": "天津卫视", "aliases": ["天津卫视"] },
+        { "canonical": "辽宁卫视", "aliases": ["辽宁卫视"] },
+        { "canonical": "黑龙江卫视", "aliases": ["黑龙江卫视"] }
+      ]
+    },
+    {
+      "name": "港澳台",
+      "channels": [
+        { "canonical": "翡翠台", "aliases": ["翡翠台", "TVB翡翠台", "无线翡翠台"] },
+        { "canonical": "明珠台", "aliases": ["明珠台", "TVB明珠台"] },
+        { "canonical": "凤凰中文", "aliases": ["凤凰中文", "凤凰卫视中文台"] },
+        { "canonical": "凤凰资讯", "aliases": ["凤凰资讯", "凤凰卫视资讯台"] },
+        { "canonical": "凤凰香港", "aliases": ["凤凰香港", "凤凰卫视香港台"] },
+        { "canonical": "ViuTV", "aliases": ["VIUTV", "ViuTV"] },
+        { "canonical": "TVBS", "aliases": ["TVBS", "TVBS新闻", "TVBS欢乐台"] },
+        { "canonical": "东森新闻", "aliases": ["东森新闻", "东森综合", "东森"] },
+        { "canonical": "中天新闻", "aliases": ["中天新闻", "中天综合", "中天"] },
+        { "canonical": "民视", "aliases": ["民视", "民视新闻"] }
+      ]
+    },
+    {
+      "name": "少儿动画",
+      "channels": [
+        { "canonical": "CCTV-14", "aliases": ["CCTV14", "CCTV-14", "CCTV14少儿", "CCTV-14少儿", "少儿频道"] },
+        { "canonical": "金鹰卡通", "aliases": ["金鹰卡通"] },
+        { "canonical": "卡酷少儿", "aliases": ["卡酷少儿", "北京卡酷"] },
+        { "canonical": "嘉佳卡通", "aliases": ["嘉佳卡通"] },
+        { "canonical": "哈哈炫动", "aliases": ["哈哈炫动", "炫动卡通"] },
+        { "canonical": "优漫卡通", "aliases": ["优漫卡通"] }
+      ]
+    },
+    {
+      "name": "纪录片",
+      "channels": [
+        { "canonical": "CCTV-9", "aliases": ["CCTV9", "CCTV-9", "CCTV9纪录", "CCTV-9纪录"] },
+        { "canonical": "纪实科教", "aliases": ["纪实科教", "北京纪实科教"] },
+        { "canonical": "金鹰纪实", "aliases": ["金鹰纪实"] },
+        { "canonical": "探索频道", "aliases": ["探索频道", "Discovery"] },
+        { "canonical": "国家地理", "aliases": ["国家地理", "NationalGeographic"] }
+      ]
+    }
+  ]
+}

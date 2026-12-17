@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""Full local verification harness for appletv-cn-cloud.
+
+Runs with `/usr/bin/python3` (Python 3.9+ stdlib) and macOS `osascript -l JavaScript`
+so no Node.js or Wrangler installation is required.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IPTV_DIR = os.path.join(ROOT_DIR, "iptv")
+VOD_DIR = os.path.join(ROOT_DIR, "vod")
+WORKER_JS = os.path.join(ROOT_DIR, "worker", "src", "index.js")
+WRANGLER_TOML = os.path.join(ROOT_DIR, "worker", "wrangler.toml")
+IPTV_CONFIG = os.path.join(IPTV_DIR, "config.json")
+VOD_CONFIG = os.path.join(VOD_DIR, "config.json")
+WORKFLOW_IPTV = os.path.join(ROOT_DIR, ".github", "workflows", "iptv-update.yml")
+WORKFLOW_VOD = os.path.join(ROOT_DIR, ".github", "workflows", "vod-update.yml")
+WORKFLOW_WORKER = os.path.join(ROOT_DIR, ".github", "workflows", "deploy-worker.yml")
+
+
+def run_python_unittests():
+    print("[1/4] Running IPTV & VOD Python unit tests...")
+    loader = unittest.TestLoader()
+    suite = unittest.TestSuite()
+    suite.addTests(loader.discover(IPTV_DIR, pattern="test_*.py", top_level_dir=IPTV_DIR))
+    suite.addTests(loader.discover(VOD_DIR, pattern="test_*.py", top_level_dir=VOD_DIR))
+    runner = unittest.TextTestRunner(verbosity=2)
+    result = runner.run(suite)
+    if not result.wasSuccessful():
+        raise AssertionError("Python unit tests failed")
+
+
+def run_iptv_e2e_fixture():
+    print("[2/4] Running end-to-end IPTV builder against offline fixture...")
+    sample_fixture = """#EXTM3U
+#EXTINF:-1 tvg-name="CCTV1综合" group-title="央视",CCTV1综合 HD
+https://cdn.example.com/live/cctv1.m3u8
+#EXTINF:-1 tvg-name="广东卫视" group-title="卫视",广东卫视 4K
+https://cdn.example.com/live/gdws.m3u8
+#EXTINF:-1 tvg-name="TVB翡翠台" group-title="港澳台",翡翠台
+https://cdn.example.com/live/jade.m3u8
+#EXTINF:-1 tvg-name="金鹰卡通" group-title="少儿",金鹰卡通
+https://cdn.example.com/live/jykt.m3u8
+#EXTINF:-1 tvg-name="CCTV9纪录" group-title="纪录",CCTV-9纪录
+https://cdn.example.com/live/cctv9.m3u8
+#EXTINF:-1 tvg-name="购物频道" group-title="购物",测试购物频道
+https://cdn.example.com/live/shop.m3u8
+"""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        in_path = os.path.join(tmpdir, "sample.m3u")
+        out_path = os.path.join(tmpdir, "iplaytv.m3u")
+        rep_path = os.path.join(tmpdir, "iplaytv-report.json")
+        with open(in_path, "w", encoding="utf-8") as fh:
+            fh.write(sample_fixture)
+
+        cmd = [
+            sys.executable,
+            os.path.join(IPTV_DIR, "build_m3u.py"),
+            "--config",
+            IPTV_CONFIG,
+            "--offline-input",
+            in_path,
+            "--no-probe",
+            "--output",
+            out_path,
+            "--report",
+            rep_path,
+        ]
+        subprocess.run(cmd, check=True)
+
+        with open(out_path, "r", encoding="utf-8") as fh:
+            m3u_text = fh.read()
+        with open(rep_path, "r", encoding="utf-8") as fh:
+            report = json.load(fh)
+
+        assert m3u_text.startswith('#EXTM3U x-tvg-url="https://epg.112114.xyz/pp.xml"'), "Missing EPG header"
+        for expected_group in ("央视", "卫视", "港澳台", "少儿动画", "纪录片"):
+            assert f'group-title="{expected_group}"' in m3u_text, f"Missing group {expected_group}"
+        assert "购物频道" not in m3u_text, "Blocked channel leaked into output"
+        assert report["stats"]["kept_streams"] == 5, f"Unexpected stream count: {report['stats']}"
+        print("  -> E2E IPTV generation OK (5 clean streams across 5 groups)")
+
+
+def validate_configs_and_workflows():
+    print("[3/4] Validating JSON, wrangler.toml, and GitHub workflow files...")
+    with open(IPTV_CONFIG, "r", encoding="utf-8") as fh:
+        cfg = json.load(fh)
+    assert "groups" in cfg and len(cfg["groups"]) == 5, "Expected 5 minimalist IPTV groups"
+    assert cfg.get("ipv6_mode") == "ipv4_only", "Expected ipv4_only for Apple TV Surge config"
+
+    with open(VOD_CONFIG, "r", encoding="utf-8") as fh:
+        vod_cfg = json.load(fh)
+    assert len(vod_cfg.get("registries", [])) >= 2, "Expected at least 2 VOD registries"
+
+    with open(WRANGLER_TOML, "r", encoding="utf-8") as fh:
+        toml_text = fh.read()
+    for token in ('name = "appletv-cn-gateway"', 'main = "src/index.js"', "VOD_SOURCES_URL", "IPTV_M3U_URL"):
+        assert token in toml_text, f"Missing {token} in wrangler.toml"
+
+    with open(WORKFLOW_IPTV, "r", encoding="utf-8") as fh:
+        wf_iptv = fh.read()
+    assert "iptv/build_m3u.py" in wf_iptv and "dist/iplaytv.m3u" in wf_iptv
+
+    with open(WORKFLOW_VOD, "r", encoding="utf-8") as fh:
+        wf_vod = fh.read()
+    assert "vod/update_sources.py" in wf_vod and "dist/vod-sources.json" in wf_vod
+
+    with open(WORKFLOW_WORKER, "r", encoding="utf-8") as fh:
+        wf_worker = fh.read()
+    assert "cloudflare/wrangler-action@v3" in wf_worker and "CLOUDFLARE_API_TOKEN" in wf_worker
+    print("  -> Config and workflow structure checks OK")
+
+
+def _prepare_worker_js_for_jxa(js_source):
+    # Strip ES module exports so osascript JXA can evaluate all helper functions cleanly
+    marker = "export default {"
+    idx = js_source.find(marker)
+    transformed = js_source[:idx] if idx != -1 else js_source
+    transformed = re.sub(r"^export\s+(?=(const|let|var|function|async\s+function)\b)", "", transformed, flags=re.MULTILINE)
+    return transformed
+
+
+def run_worker_js_tests():
+    print("[4/4] Running Cloudflare Worker JS logic assertions via osascript (JXA)...")
+    with open(WORKER_JS, "r", encoding="utf-8") as fh:
+        worker_src = fh.read()
+
+    jxa_body = _prepare_worker_js_for_jxa(worker_src)
+
+    js_assertions = r"""
+function assert(cond, msg) {
+  if (!cond) {
+    throw new Error("JS Assertion failed: " + msg);
+  }
+}
+
+var origin = "https://gw.example.workers.dev";
+var token = "secret123";
+
+// 1. Media playlist: strips discontinuity ad splice, resolves relative segments to direct CDN URLs
+var mediaM3u8 = [
+  "#EXTM3U",
+  "#EXT-X-VERSION:3",
+  "#EXT-X-TARGETDURATION:10",
+  '#EXT-X-KEY:METHOD=AES-128,URI="/keys/enc.key"',
+  "#EXTINF:60.0,",
+  "seg_001.ts",
+  "#EXTINF:60.0,",
+  "seg_002.ts",
+  "#EXT-X-DISCONTINUITY",
+  "#EXTINF:10.0,",
+  "https://ad-cdn.other.net/ads/casino_01.ts",
+  "#EXTINF:10.0,",
+  "https://ad-cdn.other.net/ads/casino_02.ts",
+  "#EXT-X-DISCONTINUITY",
+  "#EXTINF:60.0,",
+  "seg_003.ts",
+  "#EXT-X-ENDLIST"
+].join("\n");
+
+var cleanedMedia = cleanM3u8Playlist(
+  mediaM3u8,
+  "https://video.cdn.example.com/hls/ep1/index.m3u8",
+  origin,
+  token,
+  { enableAdFilter: true, maxBlockSeconds: 45, maxBlockSegments: 10 }
+);
+assert(cleanedMedia.indexOf("casino_01.ts") === -1, "Ad segment casino_01.ts should be stripped");
+assert(cleanedMedia.indexOf("https://video.cdn.example.com/hls/ep1/seg_001.ts") !== -1, "Relative seg_001.ts must resolve to CDN URL");
+assert(cleanedMedia.indexOf("https://video.cdn.example.com/hls/ep1/seg_003.ts") !== -1, "Main seg_003.ts must be retained");
+assert(cleanedMedia.indexOf('URI="https://video.cdn.example.com/keys/enc.key"') !== -1, "EXT-X-KEY relative URI must resolve");
+
+// 2. Fail-safe test: if >50% duration would be stripped, keep playlist intact
+var shortMainPlusBigAd = [
+  "#EXTM3U",
+  "#EXT-X-TARGETDURATION:10",
+  "#EXTINF:5.0,",
+  "https://video.cdn.example.com/main/1.ts",
+  "#EXT-X-DISCONTINUITY",
+  "#EXTINF:30.0,",
+  "https://ad-cdn.other.net/ads/2.ts",
+  "#EXT-X-ENDLIST"
+].join("\n");
+
+var failSafeOut = cleanM3u8Playlist(
+  shortMainPlusBigAd,
+  "https://video.cdn.example.com/main/index.m3u8",
+  origin,
+  token,
+  { enableAdFilter: true, maxBlockSeconds: 45, maxBlockSegments: 10 }
+);
+assert(failSafeOut.indexOf("https://ad-cdn.other.net/ads/2.ts") !== -1, "Fail-safe must keep playlist intact when >=50% duration would be removed");
+
+// 3. Master playlist routes nested m3u8 through Worker /m3u8
+var masterM3u8 = [
+  "#EXTM3U",
+  '#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080',
+  "1080p/playlist.m3u8"
+].join("\n");
+
+var cleanedMaster = cleanM3u8Playlist(
+  masterM3u8,
+  "https://video.cdn.example.com/hls/master.m3u8",
+  origin,
+  token,
+  { enableAdFilter: true }
+);
+assert(
+  cleanedMaster.indexOf(origin + "/t/" + token + "/m3u8?url=" + encodeURIComponent("https://video.cdn.example.com/hls/1080p/playlist.m3u8")) !== -1,
+  "Master playlist sub-stream should route through Worker /t/<token>/m3u8"
+);
+
+// 4. MacCMS XML filtering & M3U8 link rewriting
+var sampleXml = [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<rss version="5.1">',
+  '  <class><ty id="1">电影</ty><ty id="99">伦理片</ty></class>',
+  '  <list>',
+  '    <video><tid>1</tid><type>电影</type><name><![CDATA[流浪地球]]></name><dl><dd flag="m3u8"><![CDATA[HD$https://cdn.example.com/movie/index.m3u8]]></dd></dl></video>',
+  '    <video><tid>99</tid><type>伦理片</type><name><![CDATA[测试禁忌片]]></name><dl><dd flag="m3u8"><![CDATA[HD$https://cdn.example.com/bad/index.m3u8]]></dd></dl></video>',
+  '  </list>',
+  '</rss>'
+].join("\n");
+
+var outXml = filterMacCmsXml(sampleXml, origin, token, { enableAdFilter: true });
+assert(outXml.indexOf("伦理片") === -1 && outXml.indexOf("测试禁忌片") === -1, "Blocked XML category/video must be stripped");
+assert(outXml.indexOf("流浪地球") !== -1, "Clean movie must be kept in XML");
+assert(outXml.indexOf(origin + "/t/" + token + "/m3u8?url=" + encodeURIComponent("https://cdn.example.com/movie/index.m3u8")) !== -1, "XML m3u8 URL must be rewritten with path token");
+
+// 5. MacCMS JSON filtering, M3U8 link rewriting & JSON->XML conversion
+var sampleJson = {
+  page: 1,
+  pagecount: 2,
+  limit: 20,
+  total: 25,
+  class: [{ type_id: 1, type_name: "连续剧" }, { type_id: 2, type_name: "短剧爽剧" }],
+  list: [
+    {
+      vod_id: 10,
+      type_id: 1,
+      type_name: "连续剧",
+      vod_name: "繁花",
+      vod_play_from: "kuaikan$$$lzm3u8",
+      vod_play_url: "第1集$https://cdn.example.com/play.html$$$第1集$https://cdn.example.com/drama/ep1.m3u8"
+    },
+    { vod_id: 11, type_id: 2, type_name: "短剧爽剧", vod_name: "霸总短剧", vod_play_url: "第1集$https://cdn.example.com/short/ep1.m3u8" }
+  ]
+};
+var outJson = filterMacCmsJson(sampleJson, origin, token, { enableAdFilter: true });
+assert(outJson.class.length === 1 && outJson.class[0].type_name === "连续剧", "JSON blocked class must be filtered");
+assert(outJson.list.length === 1 && outJson.list[0].vod_name === "繁花", "JSON blocked item must be filtered");
+assert(outJson.list[0].vod_play_url.indexOf(origin + "/t/" + token + "/m3u8?url=") !== -1, "JSON m3u8 URL must be rewritten");
+
+var convertedXml = jsonToMacCmsXml(outJson);
+assert(convertedXml.indexOf("<rss version=\"5.1\">") !== -1, "jsonToMacCmsXml must emit RSS 5.1 XML");
+assert(convertedXml.indexOf("<dd flag=\"lzm3u8\">") !== -1 && convertedXml.indexOf("play.html") === -1, "jsonToMacCmsXml must pick M3U8 play group");
+
+// 6. Path token parser, Syncnext & Forward schema verification
+var tokenParsed = extractPathToken("/t/secret123/vod/auto/api.php/provide/vod/at/xml");
+assert(tokenParsed.pathToken === "secret123" && tokenParsed.routePath === "/vod/auto/api.php/provide/vod/at/xml", "Path token extraction failed");
+
+var syncSources = buildSyncnextSources(DEFAULT_SOURCES, origin, token);
+assert(syncSources.length === 3, "Expected AutoPrimary + 2 template Syncnext sources");
+assert(syncSources[0].name === "AutoPrimary" && syncSources[0].Top === true, "First Syncnext source must be pinned AutoPrimary");
+assert(syncSources[0].api === origin + "/t/" + token + "/vod/auto/api.php/provide/vod/at/xml", "AutoPrimary API URL mismatch");
+assert(syncSources[0].api.indexOf("?") === -1, "Syncnext API URL must NOT contain query '?' so Syncnext can append ?ac=...");
+
+var fwdManifest = buildForwardManifest(origin, token);
+assert(fwdManifest.widgets.length === 1 && fwdManifest.widgets[0].url === origin + "/t/" + token + "/forward/vod-widget.js", "Forward manifest widget URL mismatch");
+
+var fwdJs = buildForwardWidgetJs(DEFAULT_SOURCES, origin, token);
+assert(fwdJs.indexOf("WidgetMetadata") !== -1 && fwdJs.indexOf("loadVodList") !== -1, "Forward widget JS invalid");
+
+"ALL WORKER JS TESTS PASSED";
+"""
+
+    full_script = jxa_body + "\n" + js_assertions
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+        tf.write(full_script)
+        tmp_js = tf.name
+
+    try:
+        proc = subprocess.run(
+            ["osascript", "-l", "JavaScript", tmp_js],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"osascript failed (exit={proc.returncode}):\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+            )
+        out = (proc.stdout or "").strip()
+        assert "ALL WORKER JS TESTS PASSED" in out, f"Unexpected JXA output: {out}"
+        print(f"  -> {out}")
+    finally:
+        if os.path.exists(tmp_js):
+            os.remove(tmp_js)
+
+
+def main():
+    run_python_unittests()
+    run_iptv_e2e_fixture()
+    validate_configs_and_workflows()
+    run_worker_js_tests()
+    print("\nALL VERIFICATION CHECKS PASSED.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,19 @@
+{
+  "registries": [
+    {
+      "type": "lunatv",
+      "url": "https://raw.githubusercontent.com/hafrey1/LunaTV-config/main/jingjian.json"
+    },
+    {
+      "type": "syncnext",
+      "url": "https://raw.githubusercontent.com/qoli/syncnext-api/main/sources.json"
+    }
+  ],
+  "blocklist_regex": "18\\+|成人|伦理|福利|写真|里番|色|AV|探探|森林|奥斯卡|影库|草榴|麻豆|抖阴|老鸭|丝袜|女优|黄",
+  "probe": {
+    "timeout_seconds": 6,
+    "max_workers": 12,
+    "max_sources": 8,
+    "require_m3u8": true
+  }
+}

@@ -1,0 +1,34 @@
+# Cloudflare Worker configuration for Apple TV mainland China cloud gateway
+# Can be deployed via GitHub Actions (`deploy-worker.yml`) or pasted directly
+# into the Cloudflare Workers Dashboard (single file: `src/index.js`).
+
+name = "appletv-cn-gateway"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Auto-healed MacCMS VOD source list & IPv4 IPTV playlist maintained daily by GitHub Actions
+VOD_SOURCES_URL = "https://raw.githubusercontent.com/huaqilong1992-ops/appletv-cn-cloud/main/dist/vod-sources.json"
+IPTV_M3U_URL = "https://raw.githubusercontent.com/huaqilong1992-ops/appletv-cn-cloud/main/dist/iplaytv.m3u"
+
+# Enable or disable M3U8 discontinuity ad-slice stripping ("true" / "false")
+ENABLE_AD_FILTER = "true"
+
+# Maximum duration (seconds) and segment count for a discontinuity block to be
+# treated as an injected ad splice when its CDN host/path differs or sits between
+# longer main content blocks.
+AD_MAX_BLOCK_SECONDS = "45"
+AD_MAX_BLOCK_SEGMENTS = "10"
+
+# Regex (case-insensitive) for removing noisy/unwanted VOD categories and titles
+BLOCKED_CATEGORY_REGEX = "伦理|福利|写真|里番|解说|预告|短剧|资讯|成人|情色|午夜|18\\+|AV|理论|三级|主播|女优"
+
+# Reference clean groups kept for documentation/customization
+ALLOWED_GROUPS = "电影,剧集,连续剧,电视剧,综艺,动漫,纪录片,少儿,动画"
+
+# ---------------------------------------------------------------------------
+# Secrets configured via Cloudflare Dashboard / REST API (NEVER committed):
+# - ACCESS_TOKEN: Shared token enforced via `/t/<TOKEN>/...`, `?token=`, or `X-Access-Token`
+# - VOD_SOURCES_JSON: Optional static JSON override (fallback if VOD_SOURCES_URL unset)
+# - GITHUB_TOKEN: Optional read-only PAT if repository is made private later
+# ---------------------------------------------------------------------------

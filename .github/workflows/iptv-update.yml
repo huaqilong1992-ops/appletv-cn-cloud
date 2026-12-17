@@ -1,0 +1,41 @@
+name: Update iPlayTV Minimalist IPTV Playlist
+
+on:
+  schedule:
+    # 04:00 Beijing Time (UTC+8) daily
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-iptv:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build minimalist iPlayTV M3U and report
+        run: |
+          python3 iptv/build_m3u.py \
+            --config iptv/config.json \
+            --output dist/iplaytv.m3u \
+            --report dist/iplaytv-report.json
+
+      - name: Commit updated playlist if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/iplaytv.m3u dist/iplaytv-report.json
+          if git diff --cached --quiet; then
+            echo "No playlist changes to commit."
+          else
+            git commit -m "chore(iptv): update minimalist iPlayTV M3U playlist"
+            git push
+          fi
