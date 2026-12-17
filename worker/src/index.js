@@ -1402,15 +1402,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         if (m) key = decodeURIComponent(m[1]);
         return { key: key, title: src.title || src.name || key };
       });
-      if (IS_MOBILE) {
-    if (byId("openIinaAllBtn")) byId("openIinaAllBtn").classList.add("hidden");
-    if (byId("openIinaStreamBtn")) byId("openIinaStreamBtn").classList.add("hidden");
-    if (byId("liveToolbarHint")) {
-      byId("liveToolbarHint").textContent = "iPhone / iPad 直接点击即可播放，支持全屏、画中画与隔空投送 AirPlay。";
-    }
-  }
-
-  syncSourceSelects();
+      syncSourceSelects();
     } catch (e) {}
   }
 
@@ -1964,15 +1956,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     state.sourceKey = e.target.value || "auto";
     state.tid = "";
     state.pg = 1;
-    if (IS_MOBILE) {
-    if (byId("openIinaAllBtn")) byId("openIinaAllBtn").classList.add("hidden");
-    if (byId("openIinaStreamBtn")) byId("openIinaStreamBtn").classList.add("hidden");
-    if (byId("liveToolbarHint")) {
-      byId("liveToolbarHint").textContent = "iPhone / iPad 直接点击即可播放，支持全屏、画中画与隔空投送 AirPlay。";
-    }
-  }
-
-  syncSourceSelects();
+    syncSourceSelects();
     if (state.discoverKind === "library") loadCategories();
     loadVodGrid();
   });
@@ -2273,27 +2257,6 @@ function hasAdKeyword(urlStr) {
     if (lower.indexOf(AD_URI_KEYWORDS[i]) !== -1) return true;
   }
   return false;
-}
-
-export function isAllowedImageHost(hostname) {
-  if (!hostname || typeof hostname !== "string") return false;
-  const h = hostname.trim().toLowerCase();
-  if (!h) return false;
-  return (
-    h === "doubanio.com" ||
-    h === "douban.com" ||
-    h.endsWith(".doubanio.com") ||
-    h.endsWith(".douban.com")
-  );
-}
-
-export function proxifyImageUrl(rawUrl, basePrefix) {
-  if (!rawUrl || typeof rawUrl !== "string") return "";
-  const parsed = parseHttpUrl(rawUrl);
-  if (!parsed || isBlockedHost(parsed.hostname) || !isAllowedImageHost(parsed.hostname)) {
-    return rawUrl;
-  }
-  return `${basePrefix}/img?url=${encodeURIComponent(parsed.href)}`;
 }
 
 function resolveTagUriAttribute(line, baseUrl, rewriteAsM3u8Proxy, basePrefix) {
