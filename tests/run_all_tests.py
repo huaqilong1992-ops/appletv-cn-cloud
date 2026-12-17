@@ -176,6 +176,7 @@ assert(cleanedMedia.indexOf("casino_01.ts") === -1, "Ad segment casino_01.ts sho
 assert(cleanedMedia.indexOf("https://video.cdn.example.com/hls/ep1/seg_001.ts") !== -1, "Relative seg_001.ts must resolve to CDN URL");
 assert(cleanedMedia.indexOf("https://video.cdn.example.com/hls/ep1/seg_003.ts") !== -1, "Main seg_003.ts must be retained");
 assert(cleanedMedia.indexOf('URI="https://video.cdn.example.com/keys/enc.key"') !== -1, "EXT-X-KEY relative URI must resolve");
+assert(cleanedMedia.indexOf("#EXT-X-PLAYLIST-TYPE:VOD") !== -1, "VOD playlist with ENDLIST must advertise PLAYLIST-TYPE:VOD");
 
 // 2. Fail-safe test: if >50% duration would be stripped, keep playlist intact
 var shortMainPlusBigAd = [
@@ -318,7 +319,15 @@ assert(
   webHtml.indexOf("apple-mobile-web-app-capable") !== -1 &&
   webHtml.indexOf("white-space: nowrap") !== -1 &&
   webHtml.indexOf("更多片源请翻页") !== -1 &&
-  webHtml.indexOf("hasMore") !== -1,
+  webHtml.indexOf("hasMore") !== -1 &&
+  webHtml.indexOf('preload="auto"') !== -1 &&
+  webHtml.indexOf("bufferStatusBadge") !== -1 &&
+  webHtml.indexOf("togglePlayerModeBtn") !== -1 &&
+  webHtml.indexOf("playbackRateSelect") !== -1 &&
+  webHtml.indexOf("maxBufferLength") !== -1 &&
+  webHtml.indexOf("startFragPrefetch") !== -1 &&
+  webHtml.indexOf("backBufferLength") !== -1 &&
+  webHtml.indexOf("跳片头") !== -1,
   "Web player missing Netflix UI / library / kids / streaming / version switcher / mobile PWA controls"
 );
 var scriptOpen = webHtml.indexOf("<script>");

@@ -1454,6 +1454,63 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     border-color: var(--nf-red);
     font-weight: 600;
   }
+  .player-controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 9px 20px;
+    background: #181818;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .player-ctrl-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .player-ctrl-btn {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #222222;
+    color: #e5e5e5;
+    border-radius: 4px;
+    padding: 4px 9px;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.14s ease;
+  }
+  .player-ctrl-btn:hover {
+    background: #303030;
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #ffffff;
+  }
+  .player-rate-select {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #222222;
+    color: #e5e5e5;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .buffer-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #d4d4d4;
+    white-space: nowrap;
+  }
+  .buffer-badge.ready {
+    background: rgba(34, 197, 94, 0.16);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+  }
+  }
   .vod-desc {
     margin-top: 16px;
     font-size: 13px;
@@ -1651,7 +1708,25 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       </div>
     </div>
     <div class="video-stage">
-      <video id="videoEl" controls playsinline autoplay></video>
+      <video id="videoEl" controls playsinline autoplay preload="auto" x-webkit-airplay="allow"></video>
+    </div>
+    <div class="player-controls-bar" id="playerControlsBar">
+      <div class="player-ctrl-group">
+        <button class="player-ctrl-btn" type="button" data-seek="-15">-15秒</button>
+        <button class="player-ctrl-btn" type="button" data-seek="15">+15秒</button>
+        <button class="player-ctrl-btn" type="button" data-seek="30">+30秒</button>
+        <button class="player-ctrl-btn" type="button" data-seek="90">跳片头 +90秒</button>
+        <select class="player-rate-select" id="playbackRateSelect" title="播放倍速">
+          <option value="1">1.0x</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </div>
+      <div class="player-ctrl-group">
+        <span id="bufferStatusBadge" class="buffer-badge">缓冲检测中...</span>
+        <button class="btn-ghost" id="togglePlayerModeBtn" type="button" style="padding:4px 10px;font-size:12px;">大缓存模式</button>
+      </div>
     </div>
     <div class="player-helper" id="playerHelper">
       <span id="playerHintText">推荐使用 Mac / iPad / iPhone 原生 Safari 观看（支持画中画与隔空投送 AirPlay）。</span>
@@ -1677,7 +1752,16 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   var BASE = ${safeBaseJson};
   var WORKER_ORIGIN = ${safeOriginJson};
   var HISTORY_KEY = "appletv_cn_web_history_v1";
+  var PLAYER_MODE_KEY = "appletv_cn_player_mode_v1";
   var IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+
+  function readSavedPlayerMode() {
+    try {
+      return localStorage.getItem(PLAYER_MODE_KEY) || "buffer";
+    } catch (e) {
+      return "buffer";
+    }
+  }
 
   var VIEW_TITLES = {
     tv: "剧集",
@@ -1714,6 +1798,16 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     liveGroup: "央视",
     hlsInstance: null,
     hlsLoadPromise: null,
+    playerMode: readSavedPlayerMode(),
+    activeEngine: "",
+    playSeq: 0,
+    bufferTimer: null,
+    stallTimer: null,
+    stallRecoverCount: 0,
+    lastProgressTime: -1,
+    prewarmTimer: null,
+    prewarmedUrls: {},
+    isCurrentLive: false,
     currentStreamUrl: "",
     currentVodItem: null,
     currentSearchTitle: "",
@@ -2577,13 +2671,23 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   function ensureHlsJs() {
     if (window.Hls) return Promise.resolve(window.Hls);
     if (state.hlsLoadPromise) return state.hlsLoadPromise;
-    state.hlsLoadPromise = new Promise(function (resolve, reject) {
-      var s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js";
-      s.onload = function () { resolve(window.Hls); };
-      s.onerror = function () { reject(new Error("hls.js 加载失败")); };
-      document.head.appendChild(s);
-    });
+    function loadScriptSrc(src) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        s.src = src;
+        s.onload = function () { resolve(window.Hls); };
+        s.onerror = function () { reject(new Error("script error")); };
+        document.head.appendChild(s);
+      });
+    }
+    state.hlsLoadPromise = loadScriptSrc("https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js")
+      .catch(function () {
+        return loadScriptSrc("https://unpkg.com/hls.js@1/dist/hls.min.js");
+      })
+      .catch(function () {
+        state.hlsLoadPromise = null;
+        throw new Error("hls.js 加载失败");
+      });
     return state.hlsLoadPromise;
   }
 
@@ -2593,9 +2697,160 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     byId("playerHintText").textContent = text;
   }
 
-  async function playStreamUrl(url, titleLabel) {
-    state.currentStreamUrl = url;
+  function clearStallWatchdog() {
+    if (state.stallTimer) {
+      clearTimeout(state.stallTimer);
+      state.stallTimer = null;
+    }
+  }
+
+  function clearPlaybackTimers() {
+    if (state.bufferTimer) {
+      clearInterval(state.bufferTimer);
+      state.bufferTimer = null;
+    }
+    clearStallWatchdog();
+    if (state.prewarmTimer) {
+      clearTimeout(state.prewarmTimer);
+      state.prewarmTimer = null;
+    }
+  }
+
+  function updateModeToggleUi() {
+    var btn = byId("togglePlayerModeBtn");
+    if (!btn) return;
+    if (state.activeEngine === "native" || (!state.activeEngine && state.playerMode === "native")) {
+      btn.textContent = "原生 AirPlay";
+      btn.title = "当前为 Safari 原生播放（支持 AirPlay），点击切换大缓存快进模式";
+    } else {
+      btn.textContent = "大缓存模式";
+      btn.title = "当前为深度内存预缓存模式，点击切换 Safari 原生 AirPlay";
+    }
+  }
+
+  function updateBufferBadge() {
+    var badge = byId("bufferStatusBadge");
     var video = byId("videoEl");
+    if (!badge || !video) return;
+    if (!state.activeEngine) {
+      badge.className = "buffer-badge";
+      badge.textContent = "缓冲检测中...";
+      return;
+    }
+    var buf = video.buffered;
+    var cur = Number(video.currentTime || 0);
+    var aheadSec = 0;
+    if (buf && buf.length) {
+      for (var i = 0; i < buf.length; i++) {
+        if (cur >= buf.start(i) - 1.5 && cur <= buf.end(i) + 1.5) {
+          var diff = Math.round(buf.end(i) - cur);
+          if (diff > aheadSec) aheadSec = diff;
+        }
+      }
+    }
+    if (aheadSec >= 30) {
+      badge.className = "buffer-badge ready";
+      badge.textContent = "已预缓存 +" + aheadSec + "秒（区间内快进秒开）";
+    } else if (aheadSec > 0) {
+      badge.className = "buffer-badge";
+      badge.textContent = "正在预缓存 +" + aheadSec + "秒...";
+    } else {
+      badge.className = "buffer-badge";
+      badge.textContent = "缓冲加载中...";
+    }
+  }
+
+  function startBufferMonitor() {
+    if (state.bufferTimer) clearInterval(state.bufferTimer);
+    updateBufferBadge();
+    state.bufferTimer = setInterval(updateBufferBadge, 1000);
+  }
+
+  function getSelectedRate() {
+    var sel = byId("playbackRateSelect");
+    var val = sel ? Number(sel.value || 1) : 1;
+    return val > 0 ? val : 1;
+  }
+
+  function armStallWatchdog() {
+    var video = byId("videoEl");
+    if (!video || video.paused || video.ended || !state.currentStreamUrl) return;
+    clearStallWatchdog();
+    state.stallTimer = setTimeout(function () {
+      var v = byId("videoEl");
+      if (!v || v.paused || v.ended || !state.currentStreamUrl) return;
+      if (state.stallRecoverCount >= 3) return;
+      state.stallRecoverCount += 1;
+      var cur = Number(v.currentTime || 0);
+      var nudged = cur + 0.35;
+      if (isFinite(v.duration) && v.duration > 0) {
+        nudged = Math.min(Math.max(0, v.duration - 0.1), nudged);
+      }
+      if (state.hlsInstance) {
+        try {
+          state.hlsInstance.startLoad(cur);
+        } catch (e) {}
+      }
+      try {
+        v.currentTime = nudged;
+      } catch (e2) {}
+      v.play().catch(function () {});
+    }, 4500);
+  }
+
+  function scheduleNextEpisodePrewarm() {
+    if (state.prewarmTimer) {
+      clearTimeout(state.prewarmTimer);
+      state.prewarmTimer = null;
+    }
+    if (state.isCurrentLive || !state.currentVodItem) return;
+    var nextIdx = state.currentEpisodeIdx + 1;
+    if (nextIdx >= state.currentEpisodes.length) return;
+    var nextUrl = state.currentEpisodes[nextIdx] && state.currentEpisodes[nextIdx].url;
+    if (!nextUrl || nextUrl.indexOf(WORKER_ORIGIN) !== 0 || nextUrl.indexOf("/m3u8") === -1) return;
+    if (state.prewarmedUrls[nextUrl]) return;
+    state.prewarmTimer = setTimeout(function () {
+      state.prewarmedUrls[nextUrl] = true;
+      fetch(nextUrl).catch(function () {});
+    }, 6000);
+  }
+
+  function startNativePlayback(url, resumeAt, hintText) {
+    var video = byId("videoEl");
+    if (state.hlsInstance) {
+      try { state.hlsInstance.destroy(); } catch (e) {}
+      state.hlsInstance = null;
+    }
+    try { video.disableRemotePlayback = false; } catch (e) {}
+    state.activeEngine = "native";
+    updateModeToggleUi();
+    startBufferMonitor();
+    resetPlayerHelper(
+      false,
+      hintText ||
+        (IS_MOBILE
+          ? "iPhone / iPad 原生播放中，支持全屏、画中画与隔空投送 AirPlay。"
+          : "Safari 原生 HLS 播放中（支持画中画与隔空投送 AirPlay，可随时切大缓存模式）。")
+    );
+    var onMeta = function () {
+      video.removeEventListener("loadedmetadata", onMeta);
+      if (resumeAt > 1) {
+        try { video.currentTime = resumeAt; } catch (e) {}
+      }
+      try { video.playbackRate = getSelectedRate(); } catch (e2) {}
+    };
+    video.addEventListener("loadedmetadata", onMeta);
+    video.src = url;
+    video.play().catch(function () {});
+  }
+
+  async function playStreamUrl(url, titleLabel, opts) {
+    var video = byId("videoEl");
+    var mySeq = ++state.playSeq;
+    clearPlaybackTimers();
+    state.stallRecoverCount = 0;
+    state.lastProgressTime = -1;
+    state.currentStreamUrl = url;
     byId("openIinaStreamBtn").href = "iina://weblink?url=" + encodeURIComponent(url);
 
     if (state.hlsInstance) {
@@ -2605,47 +2860,128 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     video.pause();
     video.removeAttribute("src");
     video.load();
+    state.activeEngine = "";
+    updateBufferBadge();
 
     if (titleLabel) {
       byId("modalTitle").textContent = titleLabel;
     }
 
+    var isLive = Boolean((opts && opts.isLive) || !state.currentVodItem);
+    var resumeAt = Number((opts && opts.resumeAt) || 0);
+    var forceNative = Boolean(opts && opts.forceNative);
+    state.isCurrentLive = isLive;
+
     var nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
-    if (nativeHls === "probably" || nativeHls === "maybe") {
-      resetPlayerHelper(
-        false,
-        IS_MOBILE
-          ? "iPhone / iPad 直接点击即可播放，支持全屏、画中画与隔空投送 AirPlay。"
-          : "Safari 原生 HLS 播放中（已自动跳过贴片广告，支持右上角隔空投送 AirPlay）。"
+    var canNative = nativeHls === "probably" || nativeHls === "maybe";
+
+    if ((isLive && canNative) || (state.playerMode === "native" && canNative) || (forceNative && canNative)) {
+      startNativePlayback(
+        url,
+        resumeAt,
+        isLive
+          ? "电视直播原生流畅播放中（支持画中画与隔空投送 AirPlay）。"
+          : ""
       );
-      video.src = url;
-      video.play().catch(function () {});
       return;
     }
 
-    resetPlayerHelper(false, "正在通过 hls.js 加载视频流（如遇 Chrome 跨域拦截，建议换 Safari 或点右侧 IINA 打开）。");
+    resetPlayerHelper(
+      false,
+      "正在加载大缓存快进引擎（" + (IS_MOBILE ? "90~180秒" : "180~300秒") + " 内存预缓冲，区间内快进秒开）。"
+    );
     try {
       var HlsLib = await ensureHlsJs();
+      if (mySeq !== state.playSeq) return;
       if (!HlsLib || !HlsLib.isSupported()) {
+        if (canNative) {
+          startNativePlayback(url, resumeAt, "当前 Safari 版本仅支持原生 HLS，已启用原生播放与防卡顿恢复。");
+          return;
+        }
         resetPlayerHelper(true, "当前浏览器不支持 MSE HLS，请点击右侧「用 IINA 打开」或改用 Safari。");
         return;
       }
-      var hls = new HlsLib({ enableWorker: true, lowLatencyMode: false });
+
+      var hlsConfig = isLive
+        ? { enableWorker: true, lowLatencyMode: false, maxBufferLength: 30, backBufferLength: 15 }
+        : {
+            enableWorker: true,
+            lowLatencyMode: false,
+            startFragPrefetch: true,
+            maxBufferLength: IS_MOBILE ? 90 : 180,
+            maxMaxBufferLength: IS_MOBILE ? 180 : 300,
+            maxBufferSize: (IS_MOBILE ? 80 : 180) * 1000 * 1000,
+            backBufferLength: IS_MOBILE ? 45 : 90,
+            maxBufferHole: 1.5,
+            highBufferWatchdogPeriod: 1,
+            nudgeOffset: 0.25,
+            nudgeMaxRetry: 10,
+            fragLoadingTimeOut: 25000,
+            fragLoadingMaxRetry: 6,
+            fragLoadingRetryDelay: 800,
+            manifestLoadingTimeOut: 15000,
+            manifestLoadingMaxRetry: 3
+          };
+
+      var hls = new HlsLib(hlsConfig);
       state.hlsInstance = hls;
+      state.activeEngine = "hls";
+      updateModeToggleUi();
+      startBufferMonitor();
+
       hls.loadSource(url);
       hls.attachMedia(video);
       hls.on(HlsLib.Events.MANIFEST_PARSED, function () {
+        if (mySeq !== state.playSeq) return;
+        if (resumeAt > 1) {
+          try { video.currentTime = resumeAt; } catch (e) {}
+        }
+        try { video.playbackRate = getSelectedRate(); } catch (e2) {}
         video.play().catch(function () {});
+        resetPlayerHelper(
+          false,
+          canNative
+            ? "大缓存播放引擎已就绪（进度条预缓冲后快进秒开；如需 AirPlay 可点右上角「大缓存模式」切换）。"
+            : "大缓存播放引擎已就绪（已自动预加载后续视频分片，快进更流畅）。"
+        );
       });
       hls.on(HlsLib.Events.ERROR, function (_ev, data) {
-        if (data && data.fatal) {
-          resetPlayerHelper(
-            true,
-            "该片源 CDN 拒绝 Chrome 跨域读取；请直接改用 Mac 自带 Safari 播放，或点击右侧「用 IINA 打开」。"
-          );
+        if (mySeq !== state.playSeq) return;
+        if (!data || !data.fatal) return;
+        if (data.type === HlsLib.ErrorTypes.MEDIA_ERROR && state.stallRecoverCount < 2) {
+          state.stallRecoverCount += 1;
+          try { hls.recoverMediaError(); } catch (e) {}
+          return;
         }
+        if (
+          data.type === HlsLib.ErrorTypes.NETWORK_ERROR &&
+          data.details === "fragLoadTimeOut" &&
+          state.stallRecoverCount < 1
+        ) {
+          state.stallRecoverCount += 1;
+          try { hls.startLoad(); } catch (e2) {}
+          return;
+        }
+        var curPos = Number(video.currentTime || resumeAt || 0);
+        if (canNative) {
+          startNativePlayback(
+            url,
+            curPos,
+            "该片源 CDN 限制网页大缓存，已自动切换 Safari 原生播放（进度已保留）。"
+          );
+          return;
+        }
+        resetPlayerHelper(
+          true,
+          "该片源 CDN 拒绝 Chrome 跨域读取；请直接改用 Mac 自带 Safari 播放，或点击右侧「用 IINA 打开」。"
+        );
       });
     } catch (err) {
+      if (mySeq !== state.playSeq) return;
+      if (canNative) {
+        startNativePlayback(url, resumeAt, "缓存引擎加载异常，已自动切回 Safari 原生播放（支持 AirPlay）。");
+        return;
+      }
       resetPlayerHelper(true, "加载播放器失败（" + err.message + "），请改用 Safari 或点击右侧「用 IINA 打开」。");
     }
   }
@@ -2705,6 +3041,11 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   }
 
   function closeModal() {
+    state.playSeq += 1;
+    clearPlaybackTimers();
+    state.activeEngine = "";
+    state.currentStreamUrl = "";
+    updateBufferBadge();
     byId("playerModal").classList.remove("open");
     var video = byId("videoEl");
     if (state.hlsInstance) {
@@ -2998,15 +3339,106 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   byId("playerModal").addEventListener("click", function (e) {
     if (e.target === byId("playerModal")) closeModal();
   });
+  function jumpVideoBy(deltaSec) {
+    var v = byId("videoEl");
+    if (!v || !state.currentStreamUrl) return;
+    var target = Number(v.currentTime || 0) + Number(deltaSec || 0);
+    if (target < 0) target = 0;
+    if (isFinite(v.duration) && v.duration > 0 && target > v.duration - 0.2) {
+      target = Math.max(0, v.duration - 0.2);
+    }
+    try { v.currentTime = target; } catch (e) {}
+  }
+
+  var seekBtns = document.querySelectorAll(".player-ctrl-btn[data-seek]");
+  for (var si = 0; si < seekBtns.length; si++) {
+    seekBtns[si].addEventListener("click", function () {
+      jumpVideoBy(Number(this.getAttribute("data-seek") || 0));
+    });
+  }
+
+  if (byId("playbackRateSelect")) {
+    byId("playbackRateSelect").addEventListener("change", function () {
+      var v = byId("videoEl");
+      if (v) {
+        try { v.playbackRate = getSelectedRate(); } catch (e) {}
+      }
+    });
+  }
+
+  if (byId("togglePlayerModeBtn")) {
+    updateModeToggleUi();
+    byId("togglePlayerModeBtn").addEventListener("click", function () {
+      var v = byId("videoEl");
+      var nativeHls = v ? v.canPlayType("application/vnd.apple.mpegurl") : "";
+      var canNative = nativeHls === "probably" || nativeHls === "maybe";
+      if (!canNative) {
+        resetPlayerHelper(true, "当前浏览器仅支持大缓存播放模式；如需 Safari 原生 AirPlay，请用 Safari 打开。");
+        return;
+      }
+      var nextMode = (state.activeEngine === "native" || state.playerMode === "native") ? "buffer" : "native";
+      state.playerMode = nextMode;
+      try { localStorage.setItem(PLAYER_MODE_KEY, nextMode); } catch (e) {}
+      updateModeToggleUi();
+      if (state.currentStreamUrl) {
+        var curPos = v ? Number(v.currentTime || 0) : 0;
+        var titleTxt = byId("modalTitle") ? byId("modalTitle").textContent : "";
+        playStreamUrl(state.currentStreamUrl, titleTxt, {
+          resumeAt: curPos,
+          isLive: state.isCurrentLive,
+          forceNative: nextMode === "native"
+        });
+      }
+    });
+  }
+
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && byId("playerModal").classList.contains("open")) {
+    if (!byId("playerModal").classList.contains("open")) return;
+    if (e.key === "Escape") {
       closeModal();
+      return;
+    }
+    var activeTag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+    if (activeTag === "INPUT" || activeTag === "SELECT" || activeTag === "TEXTAREA") return;
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      jumpVideoBy(-10);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      jumpVideoBy(15);
+    } else if (e.code === "Space" || e.key === " ") {
+      e.preventDefault();
+      var v = byId("videoEl");
+      if (v) {
+        if (v.paused) v.play().catch(function () {});
+        else v.pause();
+      }
     }
   });
 
-  byId("videoEl").addEventListener("ended", function () {
+  var videoEl = byId("videoEl");
+  videoEl.addEventListener("waiting", armStallWatchdog);
+  videoEl.addEventListener("seeking", armStallWatchdog);
+  videoEl.addEventListener("stalled", armStallWatchdog);
+  videoEl.addEventListener("pause", clearStallWatchdog);
+  videoEl.addEventListener("ended", function () {
+    clearStallWatchdog();
     if (state.currentVodItem && state.currentEpisodeIdx + 1 < state.currentEpisodes.length) {
       selectEpisode(state.currentEpisodeIdx + 1);
+    }
+  });
+  videoEl.addEventListener("playing", function () {
+    clearStallWatchdog();
+    state.stallRecoverCount = 0;
+    updateBufferBadge();
+    scheduleNextEpisodePrewarm();
+  });
+  videoEl.addEventListener("timeupdate", function () {
+    var cur = Number(videoEl.currentTime || 0);
+    if (Math.abs(cur - state.lastProgressTime) > 0.05) {
+      state.lastProgressTime = cur;
+      clearStallWatchdog();
+      state.stallRecoverCount = 0;
     }
   });
 
@@ -3446,6 +3878,9 @@ export function cleanM3u8Playlist(playlistText, baseUrl, workerOrigin, token = "
   }
   for (let i = 0; i < headerLines.length; i++) {
     output.push(headerLines[i]);
+  }
+  if (hasEndlist && !headerLines.some((l) => /^#EXT-X-PLAYLIST-TYPE:/i.test(l))) {
+    output.push("#EXT-X-PLAYLIST-TYPE:VOD");
   }
 
   for (let bIdx = 0; bIdx < keptBlocks.length; bIdx++) {
@@ -4736,6 +5171,25 @@ export default {
         return jsonResponse({ error: "Invalid or blocked target URL" }, 400);
       }
 
+      const edgeCache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+      const cacheReq = edgeCache
+        ? new Request(
+            "https://cache.internal/m3u8?" +
+              new URLSearchParams({
+                url: parsedTarget.href,
+                ad: adFilterEnabled ? "1" : "0",
+              }).toString()
+          )
+        : null;
+      if (edgeCache && cacheReq) {
+        try {
+          const cached = await edgeCache.match(cacheReq);
+          if (cached) {
+            return cached;
+          }
+        } catch (_cacheErr) {}
+      }
+
       try {
         const upstream = await fetchWithTimeout(
           parsedTarget.href,
@@ -4784,12 +5238,21 @@ export default {
             maxBlockSegments: env.AD_MAX_BLOCK_SEGMENTS,
           }
         );
-        return textResponse(
+        const m3u8Resp = textResponse(
           cleaned,
           "application/vnd.apple.mpegurl; charset=utf-8",
           200,
           { "Cache-Control": "public, max-age=300" }
         );
+        if (edgeCache && cacheReq) {
+          const putPromise = edgeCache.put(cacheReq, m3u8Resp.clone()).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === "function") {
+            ctx.waitUntil(putPromise);
+          } else {
+            await putPromise;
+          }
+        }
+        return m3u8Resp;
       } catch (err) {
         return new Response(null, {
           status: 302,
