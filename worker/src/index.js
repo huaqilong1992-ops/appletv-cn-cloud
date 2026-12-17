@@ -1112,19 +1112,36 @@ export default {
           {
             redirect: "follow",
             headers: {
-              "User-Agent": "AppleCoreMedia/1.0.0.21K646 (Apple TV; U; CPU OS 17_3 like Mac OS X)",
+              "User-Agent":
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+              Referer: `${parsedTarget.origin}/`,
               Accept: "application/vnd.apple.mpegurl, application/x-mpegurl, */*",
             },
           },
           8000
         );
         if (!upstream.ok) {
-          return jsonResponse(
-            { error: `Upstream M3U8 returned HTTP ${upstream.status}` },
-            502
-          );
+          // Graceful fallback: let Apple TV fetch directly over home broadband if CDN blocks CF edge
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: parsedTarget.href,
+              "Cache-Control": "no-store",
+              "X-Ad-Filter-Bypass": `upstream-http-${upstream.status}`,
+            },
+          });
         }
         const rawPlaylist = await upstream.text();
+        if (!rawPlaylist.trim().startsWith("#EXTM3U")) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              Location: parsedTarget.href,
+              "Cache-Control": "no-store",
+              "X-Ad-Filter-Bypass": "non-m3u8-body",
+            },
+          });
+        }
         const finalBaseUrl = upstream.url || parsedTarget.href;
         const cleaned = cleanM3u8Playlist(
           rawPlaylist,
@@ -1144,7 +1161,14 @@ export default {
           { "Cache-Control": "public, max-age=300" }
         );
       } catch (err) {
-        return jsonResponse({ error: `Failed to fetch M3U8: ${err.message}` }, 502);
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: parsedTarget.href,
+            "Cache-Control": "no-store",
+            "X-Ad-Filter-Bypass": "fetch-error",
+          },
+        });
       }
     }
 

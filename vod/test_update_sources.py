@@ -79,6 +79,8 @@ class TestVodUpdateSources(unittest.TestCase):
 
         def fake_fetch(url, _timeout):
             calls.append(url)
+            if url.endswith(".m3u8"):
+                return 200, "#EXTM3U\n#EXTINF:10,\nseg1.ts\n"
             if "json-site" in url and "ac=list" in url:
                 return 200, json.dumps({"list": [{"vod_id": 1}]})
             if "json-site" in url and "ac=detail" in url:

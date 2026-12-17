@@ -182,8 +182,26 @@ def _append_query(url, query_str):
     return f"{url}{sep}{query_str}"
 
 
+def _extract_first_m3u8_url(detail_body):
+    m = re.search(r"https?://[^\s\"'<>\]$#\\]+?\.m3u8(?:\?[^\s\"'<>\]$#\\]*)?", detail_body, re.IGNORECASE)
+    if not m:
+        return ""
+    return m.group(0).replace("\\/", "/")
+
+
+def _verify_sample_m3u8_playable(detail_body, timeout_seconds, get_fn):
+    sample_url = _extract_first_m3u8_url(detail_body)
+    if not sample_url:
+        return False
+    try:
+        code, body = get_fn(sample_url, timeout_seconds)
+        return 200 <= code < 300 and body.lstrip().startswith("#EXTM3U")
+    except Exception:
+        return False
+
+
 def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=None):
-    """Probes a normalized MacCMS VOD API for liveness, format, and `.m3u8` support."""
+    """Probes a normalized MacCMS VOD API for liveness, format, and `.m3u8` playability."""
     get_fn = fetcher or _http_get_text
     start = time.monotonic()
 
@@ -207,6 +225,8 @@ def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=Non
                     d_code, d_body = get_fn(detail_url, timeout_seconds)
                     if not (200 <= d_code < 300 and ".m3u8" in d_body.lower()):
                         return {"ok": False, "reason": "no_m3u8_in_json_detail"}
+                    if not _verify_sample_m3u8_playable(d_body, timeout_seconds, get_fn):
+                        return {"ok": False, "reason": "sample_m3u8_unplayable"}
                 latency_ms = int((time.monotonic() - start) * 1000)
                 return {"ok": True, "format": "json", "latency_ms": latency_ms}
     except Exception:
@@ -226,6 +246,8 @@ def probe_vod_source(base_api, timeout_seconds=6, require_m3u8=True, fetcher=Non
                 d_code, d_body = get_fn(detail_url, timeout_seconds)
                 if not (200 <= d_code < 300 and ".m3u8" in d_body.lower()):
                     return {"ok": False, "reason": "no_m3u8_in_xml_detail"}
+                if not _verify_sample_m3u8_playable(d_body, timeout_seconds, get_fn):
+                    return {"ok": False, "reason": "sample_m3u8_unplayable"}
             latency_ms = int((time.monotonic() - start) * 1000)
             return {"ok": True, "format": "xml", "latency_ms": latency_ms}
     except Exception as exc:
