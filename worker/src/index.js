@@ -919,6 +919,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   .line-btn {
     border: 1px solid var(--border);
     background: var(--surface-2);
+    color: var(--text);
     border-radius: 7px;
     padding: 5px 10px;
     font-size: 12px;
