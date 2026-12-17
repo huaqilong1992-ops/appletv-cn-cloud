@@ -25,57 +25,11 @@
 
 ---
 
-## 第二步：部署 Cloudflare Worker 点播去广告中台
+## 第二步：两层零维护点播自动愈合说明（已内置）
 
-### 方式 A：零命令行网页直接部署（推荐，2 分钟完成）
-
-1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/) → 左侧 **Workers & Pages → Create → Create Worker**。
-2. 名称可填 `appletv-cn-gateway`，点击 **Deploy** 后点 **Edit code**。
-3. 全选清空默认代码，把本项目的 [worker/src/index.js](file:///Users/huaqilong/.gemini/antigravity/scratch/appletv-cn-cloud/worker/src/index.js) 完整复制进去，点击右上角 **Deploy**。
-4. 进入该 Worker 的 **Settings → Variables and Secrets**，按需添加以下环境变量（建议将敏感口令设为 Secret）：
-
-| 变量名 | 是否必填 | 说明与示例 |
-|---|---|---|
-| `ACCESS_TOKEN` | **强烈建议** | 自定义访问口令（如 `myHomeTv2026`），防止别人扫到你的 Worker 地址白嫖接口 |
-| `VOD_SOURCES_JSON` | **点播必填** | 替换内置的占位模板源，填入你实测可用的苹果 CMS（MacCMS v10）接口数组 |
-| `ENABLE_AD_FILTER` | 可选 | 默认 `"true"`。设为 `"false"` 可一键关闭切片去广告用于对比排错 |
-| `IPTV_M3U_URL` | 私有仓建议 | 填 `https://raw.githubusercontent.com/<用户名>/appletv-cn-cloud/main/dist/iplaytv.m3u` |
-| `GITHUB_TOKEN` | 私有仓必填 | 仅当你的 GitHub 仓库为 Private 时填写（只读 PAT） |
-
-#### `VOD_SOURCES_JSON` 标准格式示例
-
-在 Cloudflare 后台新建变量 `VOD_SOURCES_JSON`，类型选 Text / Secret，值为紧凑的一行 JSON 数组（以下 `api` 需替换为实际可用的苹果 CMS 接口）：
-
-```json
-[
-  {
-    "key": "source1",
-    "id": "11111111-1111-4111-8111-111111111111",
-    "title": "主力纯净源",
-    "name": "MainVOD",
-    "api": "https://你的可用苹果CMS域名/api.php/provide/vod/",
-    "top": true,
-    "search": true,
-    "note": "直连去切片广告"
-  },
-  {
-    "key": "source2",
-    "id": "22222222-2222-4222-8222-222222222222",
-    "title": "备用影视源",
-    "name": "BackupVOD",
-    "api": "https://你的备用苹果CMS域名/api.php/provide/vod/",
-    "top": false,
-    "search": true,
-    "note": "备用线路"
-  }
-]
-```
-
-> **提示**：若在国内访问默认的 `*.workers.dev` 域名不稳定，在 Worker 的 **Settings → Domains & Routes → Add Custom Domain** 中绑定一个你自己在 Cloudflare 托管的二级域名（例如 `tv.yourdomain.com`）即可秒开。
-
-### 方式 B：GitHub Actions 自动部署（可选）
-
-如果你以后会频繁修改 [worker/src/index.js](file:///Users/huaqilong/.gemini/antigravity/scratch/appletv-cn-cloud/worker/src/index.js)，在 GitHub 仓库 **Settings → Secrets and variables → Actions** 中添加 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，以后每次修改 `worker/**` 推到 GitHub 都会自动部署。
+本方案已通过两层机制解决“免费采集站换域名或突然失效”的维护痛点：
+1. **每日自动发现与替换（GitHub Actions `vod-update.yml`）**：每天北京时间 04:15 自动拉取社区聚合清单，严格过滤 `🔞`/成人栏目站点，逐一探测接口返回和 `.m3u8` 播放链路，按延迟排序写入 `dist/vod-sources.json`；Worker 通过环境变量 `VOD_SOURCES_URL` 自动同步（15 分钟内存缓存）。
+2. **实时秒级故障切换（Worker `/vod/auto/...`）**：在 Syncnext 中置顶的 **`智能主力源（自动防断线）`** 会按延迟依次尝试前 4 个活跃后端（单站超时 6 秒即切下一个），即便某站点白天下线也完全无感。
 
 ---
 
@@ -84,11 +38,11 @@
 在浏览器打开以下地址（把域名与口令替换为你自己的）：
 
 1. **健康检查**：`https://<你的Worker域名>/health`
-   - 应返回 `"status": "ok"`、`"adFilterEnabled": true` 以及你配置的 `sourceCount`。
-2. **Syncnext 订阅检查**：`https://<你的Worker域名>/syncnext/sources.json?token=<你的ACCESS_TOKEN>`
-   - 应返回 JSON 数组，且其中的 `api` 字段已自动指向 `/vod/<key>/api.php/provide/vod/at/xml?token=...`。
-3. **IPTV 代理检查**（如配置了 `IPTV_M3U_URL`）：`https://<你的Worker域名>/iptv/iplaytv.m3u?token=<你的ACCESS_TOKEN>`
-   - 应直接展示 `#EXTM3U x-tvg-url="..."` 开头、只含 5 个干净分组的频道列表。
+   - 应返回 `"status": "ok"`、`"adFilterEnabled": true` 以及 `"sourcesMode": "remote-auto-healing"`。
+2. **Syncnext 订阅检查**：`https://<你的Worker域名>/t/<你的ACCESS_TOKEN>/syncnext/sources.json`
+   - 应返回 JSON 数组，首条为 `智能主力源（自动防断线）`，且 `api` 字段中**不含**多余 `?`（避免与 Syncnext 自带的 `?ac=...` 参数冲突）。
+3. **IPTV 代理检查**：`https://<你的Worker域名>/t/<你的ACCESS_TOKEN>/iptv/iplaytv.m3u`
+   - 应直接展示 `#EXTM3U x-tvg-url="..."` 开头、只含 5 个干净分组的 IPv4 频道列表。
 
 ---
 
@@ -99,9 +53,8 @@
 1. 在 Apple TV 打开 **iPlayTV** → 添加播放列表（Playlist）→ 选择远程 URL / 手机扫码输入。
 2. **M3U 订阅地址**填入：
    ```text
-   https://<你的Worker域名>/iptv/iplaytv.m3u?token=<你的ACCESS_TOKEN>
+   https://<你的Worker域名>/t/<你的ACCESS_TOKEN>/iptv/iplaytv.m3u
    ```
-   *(如果仓库设为 Public 且不想过 Worker，也可直接填经过加速的 GitHub Raw 链接)*
 3. **EPG 节目单**：M3U 文件头已内嵌 `x-tvg-url="https://epg.112114.xyz/pp.xml"`，iPlayTV 会自动识别加载；若未自动显示，可在 iPlayTV 的 EPG 设置中手动填入该 XML 地址。
 4. 建议把自动更新间隔设为 **每天 1 次**，即可同步 GitHub Actions 每天凌晨 04:00 的最新测速源。
 
@@ -111,14 +64,14 @@
 1. 确保 iPhone 与 Apple TV 登录同一个外区 Apple ID 并开启 iCloud 同步（或在 Apple TV 端选手机扫码/局域网传链接）。
 2. 打开 **Syncnext → 设置 → 资源订阅 / Sources**，添加外部 JSON 地址：
    ```text
-   https://<你的Worker域名>/syncnext/sources.json?token=<你的ACCESS_TOKEN>
+   https://<你的Worker域名>/t/<你的ACCESS_TOKEN>/syncnext/sources.json
    ```
-3. 刷新后即可看到已自动屏蔽「伦理/短剧/解说/福利」等杂乱分类的极简影视库；播放任意 M3U8 剧集时，播放清单会先经 Worker 剥离 `#EXT-X-DISCONTINUITY` 赌博切片广告，再由 Apple TV 直连正片 CDN 播放。
+3. 刷新后即可看到置顶的 **`智能主力源（自动防断线）`** 以及按延迟排序的多个备用源；播放任意 M3U8 剧集时，播放清单会先经 Worker 剥离 `#EXT-X-DISCONTINUITY` 赌博切片广告，再由 Apple TV 直连正片 CDN 播放。
 
 #### 方案 2B：Forward（备选，适合已购用户）
 1. 打开 **Forward → 模块 / Widgets → 添加远程 `.fwd` 订阅**：
    ```text
-   https://<你的Worker域名>/forward/widgets.fwd?token=<你的ACCESS_TOKEN>
+   https://<你的Worker域名>/t/<你的ACCESS_TOKEN>/forward/widgets.fwd
    ```
 2. 导入后会在模块列表出现「家庭极简影视（去广告）」，可直接按分类浏览或片名搜索。
 
@@ -138,7 +91,7 @@
 
 | 现象 | 排查与解决办法 |
 |---|---|
-| **某条点播源搜不到片或报错** | 公开苹果 CMS 接口偶有换域名或停服，只需在 Cloudflare 后台更新 `VOD_SOURCES_JSON` 中对应的 `api` 网址并 Save，**Apple TV 端无需做任何改动**。 |
+| **某条点播源搜不到片或报错** | 每日 04:15 Action 会自动淘汰死链并替换为新可用源；同时置顶的 `智能主力源（自动防断线）` 会自动按序切换前 4 个后端。 |
 | **某部冷门剧被误删了部分片段** | 在 Cloudflare Worker 环境变量把 `ENABLE_AD_FILTER` 改为 `"false"` 保存测试；注意本 Worker 已内置「超过 50% 时长自动放弃剥离」保护机制，常规影片不会误伤。 |
 | **GitHub Actions 跑完后香港/国内台变少** | `iptv/config.json` 默认为 `"mode": "smart"`（允许海外 Action 机器探测不到的国内源按保底数量保留）。若你确认部分台彻底失效，可在 `iptv/config.json` 的 `upstream_m3u_urls` 补充新的开源 GitHub M3U 源，或调高 `max_streams_per_channel`。 |
-| **国内电视打不开 IPv6 直播台** | 检查家里宽带/路由器是否开启 IPv6；若家里只通 IPv4，把 `iptv/config.json` 的 `"ipv6_mode"` 改为 `"ipv4_only"` 后重跑一次 IPTV Action 即可。 |
+| **国内电视打不开 IPv6 直播台** | `iptv/config.json` 已锁定 `"ipv6_mode": "ipv4_only"`，完美匹配你家 Apple TV Surge 的 `ipv6 = false` 配置。 |

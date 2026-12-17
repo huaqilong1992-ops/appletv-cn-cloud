@@ -13,13 +13,15 @@
 ```mermaid
 flowchart LR
     subgraph Cloud["免费云端自动化（零服务器月费）"]
-        GA["GitHub Actions（每日 04:00）<br/>iptv/build_m3u.py 测速整理"] -->|提交| M3U["dist/iplaytv.m3u<br/>5大极简分组 + EPG"]
+        GA_IPTV["GitHub Actions（每日 04:00）<br/>iptv/build_m3u.py 测速整理"] -->|提交| M3U["dist/iplaytv.m3u<br/>5大极简分组 + EPG (IPv4)"]
+        GA_VOD["GitHub Actions（每日 04:15）<br/>vod/update_sources.py 发现测活"] -->|提交| VOD_DIST["dist/vod-sources.json<br/>过滤成人站 + 低延迟排序"]
         CF["Cloudflare Worker<br/>appletv-cn-gateway"]
     end
 
     subgraph Upstream["公开数据源"]
-        VOD_API["用户自选苹果CMS片源<br/>(VOD_SOURCES_JSON)"]
-        LIVE_SRC["GitHub 公开 IPTV 源<br/>(fanmingming / YanG-1989)"]
+        VOD_REG["GitHub 聚合源清单<br/>(LunaTV-config / syncnext-api)"]
+        VOD_API["活跃苹果CMS后端<br/>(/vod/auto 实时故障切换)"]
+        LIVE_SRC["GitHub 公开 IPv4 IPTV 源<br/>(Guovin / suxuang / aptv / YanG)"]
         CDN["国内视频 CDN<br/>(.ts / .m4s 音视频分片)"]
     end
 
@@ -29,12 +31,14 @@ flowchart LR
         OFF["YouTube / Netflix / Disney+<br/>官方 App"]
     end
 
+    VOD_REG --> GA_VOD
+    VOD_DIST -->|15分钟缓存自动读取| CF
     VOD_API -->|仅传输轻量 XML/JSON 与 .m3u8 文本| CF
-    CF -->|去杂乱分类 + 去切片广告索引| SN
+    CF -->|路径鉴权 /t/TOKEN + 去广告索引| SN
     SN -->|真实视频分片全速直连，不经代理| CDN
 
-    LIVE_SRC --> GA
-    M3U -->|直连或经 Worker /iptv/iplaytv.m3u| IPTV
+    LIVE_SRC --> GA_IPTV
+    M3U -->|经 Worker /iptv/iplaytv.m3u| IPTV
     IPTV -->|直播流直连国内宽带| CDN
 
     OFF -->|走现有新加坡代理| NET["海外流媒体服务器"]
@@ -60,13 +64,18 @@ flowchart LR
 ```text
 appletv-cn-cloud/
 ├── .github/workflows/
-│   ├── iptv-update.yml          # 每日北京时间 04:00 自动更新 dist/iplaytv.m3u
+│   ├── iptv-update.yml          # 每日北京时间 04:00 自动更新 dist/iplaytv.m3u (IPv4)
+│   ├── vod-update.yml           # 每日北京时间 04:15 自动发现、过滤并测活点播源
 │   └── deploy-worker.yml        # worker/** 变更时自动部署至 Cloudflare Workers
 ├── worker/
-│   ├── wrangler.toml            # Worker 配置与默认过滤参数
-│   └── src/index.js             # 单文件零依赖 Cloudflare Worker（可直接粘贴进控制台）
+│   ├── wrangler.toml            # Worker 配置与默认过滤/动态数据源参数
+│   └── src/index.js             # 单文件零依赖 Cloudflare Worker（路径鉴权 + /vod/auto 自动切换 + XML转换）
+├── vod/
+│   ├── config.json              # 公开聚合源列表、成人站拦截词与测活阈值
+│   ├── update_sources.py        # 双重防成人拦截（站点名+栏目分类扫描）与 .m3u8 实测脚本
+│   └── test_update_sources.py   # VOD 自动发现单元测试
 ├── iptv/
-│   ├── config.json              # 极简 5 分组（央视/卫视/港澳台/少儿动画/纪录片）与屏蔽词配置
+│   ├── config.json              # 极简 5 分组（央视/卫视/港澳台/少儿动画/纪录片）与 IPv4 策略
 │   ├── build_m3u.py             # 纯 Python 标准库 M3U 清洗、规范化与智能测速生成器
 │   └── test_build_m3u.py        # IPTV 构建器单元测试
 ├── tests/
@@ -79,12 +88,12 @@ appletv-cn-cloud/
 
 ## 5 分钟上线概览
 
-1. **推送代码到 GitHub**（新建私有或公开仓库并推入本目录）。
-2. **部署 Cloudflare Worker**：将 [worker/src/index.js](file:///Users/huaqilong/.gemini/antigravity/scratch/appletv-cn-cloud/worker/src/index.js) 直接粘贴到 Cloudflare Dashboard 新建的 Worker 中（或配置 GitHub Secrets 自动部署），设置变量 `ACCESS_TOKEN` 与 `VOD_SOURCES_JSON`。
-3. **触发一次 IPTV Action**：在 GitHub `Actions` 手动点一次 `Update iPlayTV Minimalist IPTV Playlist` 生成 `dist/iplaytv.m3u`。
+1. **推送代码到 GitHub**并启用 Actions 读写权限（`iptv-update.yml` 与 `vod-update.yml` 每日自动维护健康源与直播单）。
+2. **部署 Cloudflare Worker**：配置 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID` 触发 `deploy-worker.yml`，并在 Worker Secrets 中设置 `ACCESS_TOKEN`。
+3. **自动读取远程健康源**：Worker 默认通过 `VOD_SOURCES_URL` 自动拉取 `dist/vod-sources.json` 并通过 `/vod/auto` 提供实时故障切换。
 4. **导入 Apple TV**：
-   - **iPlayTV**：填入 `https://<你的Worker域名>/iptv/iplaytv.m3u?token=<你的口令>`（或公开仓 Raw 地址）。
-   - **Syncnext**：填入 `https://<你的Worker域名>/syncnext/sources.json?token=<你的口令>`。
+   - **iPlayTV**：填入 `https://<你的Worker域名>/t/<你的口令>/iptv/iplaytv.m3u`。
+   - **Syncnext**：填入 `https://<你的Worker域名>/t/<你的口令>/syncnext/sources.json`。
 
 详细图文操作步骤、网络分流注意事项与常见问题排查请直接阅读 [APPLETV-SETUP-GUIDE.md](file:///Users/huaqilong/.gemini/antigravity/scratch/appletv-cn-cloud/docs/APPLETV-SETUP-GUIDE.md)。
 
