@@ -288,17 +288,39 @@ assert(
   webHtml.indexOf("港澳台") !== -1 &&
   webHtml.indexOf("日韩") !== -1 &&
   webHtml.indexOf("欧美") !== -1 &&
-  webHtml.indexOf('referrerpolicy="no-referrer"') !== -1,
-  "Web player missing hot discover / region / year filter controls"
+  webHtml.indexOf('referrerpolicy="no-referrer"') !== -1 &&
+  webHtml.indexOf("apple-mobile-web-app-capable") !== -1 &&
+  webHtml.indexOf("white-space: nowrap") !== -1,
+  "Web player missing hot discover / region / year / mobile PWA / nowrap controls"
 );
 var scriptOpen = webHtml.indexOf("<script>");
 var scriptClose = webHtml.lastIndexOf("</" + "script>");
 assert(scriptOpen !== -1 && scriptClose > scriptOpen, "Missing inline script block in Web player");
 var inlineJs = webHtml.slice(scriptOpen + 8, scriptClose);
+assert(inlineJs.indexOf("proxifyCover") !== -1 && inlineJs.indexOf("img-failed") !== -1, "Inline script missing proxifyCover or img-failed");
 // Validate browser JS parses cleanly with zero syntax errors
 new Function(inlineJs);
 
-// 8. Region normalization, year matching, MacCMS heat ranking & Douban parsing
+// 8. Image proxy host whitelist & cover URL rewrite checks
+assert(isAllowedImageHost("img3.doubanio.com") === true, "img3.doubanio.com must be allowed");
+assert(isAllowedImageHost("doubanio.com") === true, "doubanio.com must be allowed");
+assert(isAllowedImageHost("movie.douban.com") === true, "movie.douban.com must be allowed");
+assert(isAllowedImageHost("evil.com") === false, "evil.com must be rejected");
+assert(isAllowedImageHost("doubanio.com.evil.com") === false, "spoofed suffix doubanio.com.evil.com must be rejected");
+assert(isAllowedImageHost("127.0.0.1") === false, "loopback IP must be rejected");
+
+var testPrefix = origin + "/t/" + token;
+var doubanSampleUrl = "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p1.jpg";
+assert(
+  proxifyImageUrl(doubanSampleUrl, testPrefix) === testPrefix + "/img?url=" + encodeURIComponent(doubanSampleUrl),
+  "Douban poster URL must be rewritten through /img proxy"
+);
+assert(
+  proxifyImageUrl("https://cdn.example.com/poster.jpg", testPrefix) === "https://cdn.example.com/poster.jpg",
+  "Non-Douban poster URL must remain unchanged"
+);
+
+// 9. Region normalization, year matching, MacCMS heat ranking & Douban parsing
 assert(normalizeRegionBucket("中国大陆", "国产剧") === "cn", "Expected cn region");
 assert(normalizeRegionBucket("中国香港", "港台剧") === "hk_tw", "Expected hk_tw region");
 assert(normalizeRegionBucket("韩国", "韩国剧") === "jp_kr", "Expected jp_kr region");

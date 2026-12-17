@@ -209,6 +209,27 @@ export function isBlockedHost(hostname) {
   return false;
 }
 
+export function isAllowedImageHost(hostname) {
+  if (!hostname || typeof hostname !== "string") return false;
+  const h = hostname.trim().toLowerCase();
+  if (!h) return false;
+  return (
+    h === "doubanio.com" ||
+    h === "douban.com" ||
+    h.endsWith(".doubanio.com") ||
+    h.endsWith(".douban.com")
+  );
+}
+
+export function proxifyImageUrl(rawUrl, basePrefix) {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  const parsed = parseHttpUrl(rawUrl);
+  if (!parsed || isBlockedHost(parsed.hostname) || !isAllowedImageHost(parsed.hostname)) {
+    return rawUrl;
+  }
+  return `${basePrefix}/img?url=${encodeURIComponent(parsed.href)}`;
+}
+
 // ---------------------------------------------------------------------------
 // Path-token & Configuration Helpers
 // ---------------------------------------------------------------------------
@@ -510,6 +531,10 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="客厅影院" />
+<meta name="theme-color" content="#0b0d12" />
 <title>客厅影院 · 网页免装版</title>
 <style>
   :root {
@@ -541,6 +566,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     position: sticky;
     top: 0;
     z-index: 40;
+    padding-top: env(safe-area-inset-top);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     background: rgba(11, 13, 18, 0.86);
@@ -605,7 +631,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     padding: 0 10px;
   }
   .search-wrap input {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
+    width: auto;
     border: 0;
     outline: none;
     background: transparent;
@@ -625,6 +653,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .btn-ghost:hover {
     background: var(--surface-2);
@@ -643,6 +673,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .select-source {
     background: var(--surface);
@@ -655,7 +687,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   .container {
     max-width: 1360px;
     margin: 0 auto;
-    padding: 18px 20px 60px;
+    padding: 18px 20px calc(60px + env(safe-area-inset-bottom));
   }
   .pills {
     display: flex;
@@ -815,7 +847,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   .poster-box {
     position: relative;
     aspect-ratio: 2 / 3;
-    background: var(--surface-2);
+    background: linear-gradient(145deg, #1b2232 0%, #111520 100%);
     overflow: hidden;
   }
   .poster-box img {
@@ -823,6 +855,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     height: 100%;
     object-fit: cover;
     display: block;
+  }
+  .poster-box img.img-failed, .history-card img.img-failed {
+    opacity: 0;
   }
   .badge {
     position: absolute;
@@ -1018,9 +1053,12 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   }
   .hidden { display: none !important; }
   @media (max-width: 640px) {
-    .topbar-inner { padding: 10px 12px; }
-    .container { padding: 12px 12px 48px; }
+    .topbar-inner { padding: 10px 12px; gap: 8px; }
+    .search-wrap { order: 3; min-width: 0; max-width: none; flex: 1 1 100%; }
+    .select-source { order: 4; max-width: none; width: 100%; }
+    .container { padding: 12px 12px calc(48px + env(safe-area-inset-bottom)); }
     .grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px 10px; }
+    .modal-backdrop { padding: 10px 8px 32px; }
   }
 </style>
 </head>
@@ -1098,7 +1136,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
   <section id="liveView" class="hidden">
     <div class="live-toolbar">
-      <div style="font-size:13px;color:var(--muted);">
+      <div id="liveToolbarHint" style="font-size:13px;color:var(--muted);">
         提示：Mac 上点击频道即可试播；部分纯 HTTP 直播台在 HTTPS 网页下可能被浏览器拦截，推荐用 Safari 或右侧 <b>IINA 一键直连</b>（全台毫秒换台）。
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1144,6 +1182,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   var BASE = ${safeBaseJson};
   var WORKER_ORIGIN = ${safeOriginJson};
   var HISTORY_KEY = "appletv_cn_web_history_v1";
+  var IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
 
   var state = {
     mode: "vod",
@@ -1176,6 +1215,14 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function proxifyCover(url) {
+    if (!url || typeof url !== "string") return "";
+    if (/^https?:\\/\\/([^/]+\\.)?douban(?:io)?\\.com\\//i.test(url)) {
+      return BASE + "/img?url=" + encodeURIComponent(url);
+    }
+    return url;
   }
 
   function clientRegionBucket(areaText, typeNameText) {
@@ -1265,7 +1312,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       var div = document.createElement("div");
       div.className = "history-card";
       div.innerHTML =
-        '<img referrerpolicy="no-referrer" src="' + escapeHtml(entry.vod_pic) + '" alt="" loading="lazy" />' +
+        '<img referrerpolicy="no-referrer" src="' + escapeHtml(proxifyCover(entry.vod_pic)) + '" alt="" loading="lazy" onerror="this.classList.add(\\'img-failed\\')" />' +
         '<div class="history-meta">' +
           '<div class="history-title">' + escapeHtml(entry.vod_name) + '</div>' +
           '<div class="history-sub">续播：' + escapeHtml(entry.epName || "第1集") + '</div>' +
@@ -1355,7 +1402,15 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         if (m) key = decodeURIComponent(m[1]);
         return { key: key, title: src.title || src.name || key };
       });
-      syncSourceSelects();
+      if (IS_MOBILE) {
+    if (byId("openIinaAllBtn")) byId("openIinaAllBtn").classList.add("hidden");
+    if (byId("openIinaStreamBtn")) byId("openIinaStreamBtn").classList.add("hidden");
+    if (byId("liveToolbarHint")) {
+      byId("liveToolbarHint").textContent = "iPhone / iPad 直接点击即可播放，支持全屏、画中画与隔空投送 AirPlay。";
+    }
+  }
+
+  syncSourceSelects();
     } catch (e) {}
   }
 
@@ -1413,7 +1468,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       card.className = "card";
       card.innerHTML =
         '<div class="poster-box">' +
-          '<img referrerpolicy="no-referrer" src="' + escapeHtml(cover) + '" alt="' + escapeHtml(title) + '" loading="lazy" />' +
+          '<img referrerpolicy="no-referrer" src="' + escapeHtml(proxifyCover(cover)) + '" alt="' + escapeHtml(title) + '" loading="lazy" onerror="this.classList.add(\\'img-failed\\')" />' +
           (rating ? '<span class="rank-tag">豆瓣 ' + escapeHtml(rating) + '</span>' : "") +
           (remarks ? '<span class="badge">' + escapeHtml(remarks) + '</span>' : "") +
         '</div>' +
@@ -1641,7 +1696,12 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
     var nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
     if (nativeHls === "probably" || nativeHls === "maybe") {
-      resetPlayerHelper(false, "Safari 原生 HLS 播放中（已自动跳过贴片广告，支持右上角隔空投送 AirPlay）。");
+      resetPlayerHelper(
+        false,
+        IS_MOBILE
+          ? "iPhone / iPad 直接点击即可播放，支持全屏、画中画与隔空投送 AirPlay。"
+          : "Safari 原生 HLS 播放中（已自动跳过贴片广告，支持右上角隔空投送 AirPlay）。"
+      );
       video.src = url;
       video.play().catch(function () {});
       return;
@@ -1845,11 +1905,13 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
           linesDiv.appendChild(playBtn);
         });
 
-        var iinaLink = document.createElement("a");
-        iinaLink.className = "line-btn";
-        iinaLink.href = "iina://weblink?url=" + encodeURIComponent(ch.urls[0]);
-        iinaLink.textContent = "IINA";
-        linesDiv.appendChild(iinaLink);
+        if (!IS_MOBILE) {
+          var iinaLink = document.createElement("a");
+          iinaLink.className = "line-btn";
+          iinaLink.href = "iina://weblink?url=" + encodeURIComponent(ch.urls[0]);
+          iinaLink.textContent = "IINA";
+          linesDiv.appendChild(iinaLink);
+        }
 
         card.appendChild(top);
         card.appendChild(linesDiv);
@@ -1902,7 +1964,15 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     state.sourceKey = e.target.value || "auto";
     state.tid = "";
     state.pg = 1;
-    syncSourceSelects();
+    if (IS_MOBILE) {
+    if (byId("openIinaAllBtn")) byId("openIinaAllBtn").classList.add("hidden");
+    if (byId("openIinaStreamBtn")) byId("openIinaStreamBtn").classList.add("hidden");
+    if (byId("liveToolbarHint")) {
+      byId("liveToolbarHint").textContent = "iPhone / iPad 直接点击即可播放，支持全屏、画中画与隔空投送 AirPlay。";
+    }
+  }
+
+  syncSourceSelects();
     if (state.discoverKind === "library") loadCategories();
     loadVodGrid();
   });
@@ -1979,6 +2049,14 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   byId("copyIptvUrlBtn").addEventListener("click", function () {
     copyWithFeedback(this, BASE + "/iptv/iplaytv.m3u");
   });
+
+  if (IS_MOBILE) {
+    if (byId("openIinaAllBtn")) byId("openIinaAllBtn").classList.add("hidden");
+    if (byId("openIinaStreamBtn")) byId("openIinaStreamBtn").classList.add("hidden");
+    if (byId("liveToolbarHint")) {
+      byId("liveToolbarHint").textContent = "iPhone / iPad 直接点击即可播放，支持全屏、画中画与隔空投送 AirPlay。";
+    }
+  }
 
   syncSourceSelects();
   initSources();
@@ -2195,6 +2273,27 @@ function hasAdKeyword(urlStr) {
     if (lower.indexOf(AD_URI_KEYWORDS[i]) !== -1) return true;
   }
   return false;
+}
+
+export function isAllowedImageHost(hostname) {
+  if (!hostname || typeof hostname !== "string") return false;
+  const h = hostname.trim().toLowerCase();
+  if (!h) return false;
+  return (
+    h === "doubanio.com" ||
+    h === "douban.com" ||
+    h.endsWith(".doubanio.com") ||
+    h.endsWith(".douban.com")
+  );
+}
+
+export function proxifyImageUrl(rawUrl, basePrefix) {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  const parsed = parseHttpUrl(rawUrl);
+  if (!parsed || isBlockedHost(parsed.hostname) || !isAllowedImageHost(parsed.hostname)) {
+    return rawUrl;
+  }
+  return `${basePrefix}/img?url=${encodeURIComponent(parsed.href)}`;
 }
 
 function resolveTagUriAttribute(line, baseUrl, rewriteAsM3u8Proxy, basePrefix) {
@@ -2903,6 +3002,7 @@ export default {
         endpoints: [
           "/health",
           "/web",
+          "/img?url=<encoded>",
           "/discover/hot",
           "/syncnext/sources.json",
           "/forward/widgets.fwd",
@@ -2920,6 +3020,52 @@ export default {
     }
 
     const activeToken = expectedToken ? providedToken : "";
+    const basePrefix = buildBasePrefix(workerOrigin, activeToken);
+
+    if (routePath === "/img") {
+      const targetUrl = query.url;
+      const parsedImg = parseHttpUrl(targetUrl);
+      if (!parsedImg || isBlockedHost(parsedImg.hostname)) {
+        return jsonResponse({ error: "Invalid or blocked image URL" }, 400);
+      }
+      if (!isAllowedImageHost(parsedImg.hostname)) {
+        return jsonResponse({ error: "Forbidden image host" }, 403);
+      }
+      try {
+        const upstream = await fetchWithTimeout(
+          parsedImg.href,
+          {
+            redirect: "follow",
+            cf: { cacheEverything: true, cacheTtl: 86400 },
+            headers: {
+              "User-Agent":
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+              Referer: "https://movie.douban.com/",
+              Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+            },
+          },
+          8000
+        );
+        const contentType = (upstream.headers.get("Content-Type") || "").toLowerCase();
+        if (!upstream.ok || !contentType.startsWith("image/")) {
+          return jsonResponse(
+            { error: "Upstream image unavailable", status: upstream.status },
+            502
+          );
+        }
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            "Content-Type": upstream.headers.get("Content-Type") || "image/jpeg",
+            "Cache-Control": "public, max-age=86400, immutable",
+            "Access-Control-Allow-Origin": "*",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      } catch (_err) {
+        return jsonResponse({ error: "Upstream image fetch failed" }, 502);
+      }
+    }
 
     if (routePath === "/discover/hot") {
       const kind = ["tv", "movie", "variety", "anime"].includes(query.kind) ? query.kind : "tv";
@@ -2944,7 +3090,9 @@ export default {
             filtered = filtered.slice().sort((a, b) => (Number(b.year || 0) - Number(a.year || 0)) || (a.hotRank - b.hotRank));
           }
           const startIdx = (pg - 1) * pageSize;
-          const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+          const pageItems = filtered
+            .slice(startIdx, startIdx + pageSize)
+            .map((it) => Object.assign({}, it, { cover: proxifyImageUrl(it.cover, basePrefix) }));
           return jsonResponse(
             {
               source: "douban",
@@ -2987,7 +3135,9 @@ export default {
             page: pg,
             pageCount: fallbackItems.length >= pageSize ? pg + 1 : pg,
             total: fallbackItems.length,
-            items: fallbackItems.slice(0, pageSize),
+            items: fallbackItems
+              .slice(0, pageSize)
+              .map((it) => Object.assign({}, it, { cover: proxifyImageUrl(it.cover, basePrefix) })),
           },
           200,
           { "Cache-Control": "public, max-age=180" }
