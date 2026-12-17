@@ -285,10 +285,28 @@ assert(isCategoryBlocked("Netflix自制剧") === false, "Netflix自制剧 must n
 assert(isCategoryBlocked("擦边短剧") === true, "擦边短剧 must be blocked");
 
 var fwdManifest = buildForwardManifest(origin, token);
-assert(fwdManifest.widgets.length === 1 && fwdManifest.widgets[0].url === origin + "/t/" + token + "/forward/vod-widget.js", "Forward manifest widget URL mismatch");
+assert(
+  fwdManifest.widgets.length === 1 &&
+  fwdManifest.widgets[0].version === "2.0.0" &&
+  fwdManifest.widgets[0].url === origin + "/t/" + token + "/forward/vod-widget.js",
+  "Forward manifest widget URL/version mismatch"
+);
 
 var fwdJs = buildForwardWidgetJs(DEFAULT_SOURCES, origin, token);
-assert(fwdJs.indexOf("WidgetMetadata") !== -1 && fwdJs.indexOf("loadVodList") !== -1, "Forward widget JS invalid");
+assert(
+  fwdJs.indexOf("WidgetMetadata") !== -1 &&
+  fwdJs.indexOf("loadVodList") !== -1 &&
+  fwdJs.indexOf("loadDiscover") !== -1 &&
+  fwdJs.indexOf("loadDetail") !== -1 &&
+  fwdJs.indexOf("腾讯视频") !== -1 &&
+  fwdJs.indexOf("芒果TV") !== -1 &&
+  fwdJs.indexOf("优酷") !== -1 &&
+  fwdJs.indexOf("爱奇艺") !== -1 &&
+  fwdJs.indexOf("热门综艺") !== -1 &&
+  fwdJs.indexOf("儿童动画") !== -1,
+  "Forward widget JS invalid or missing v2 curated modules"
+);
+new Function(fwdJs);
 
 // 7. Web Cinema HTML5 UI & inline <script> syntax verification
 var webHtml = buildWebPlayerHtml(origin, token);
@@ -327,7 +345,13 @@ assert(
   webHtml.indexOf("maxBufferLength") !== -1 &&
   webHtml.indexOf("startFragPrefetch") !== -1 &&
   webHtml.indexOf("backBufferLength") !== -1 &&
-  webHtml.indexOf("跳片头") !== -1,
+  webHtml.indexOf("跳片头") !== -1 &&
+  webHtml.indexOf('data-view="variety"') !== -1 &&
+  webHtml.indexOf("cnPlatSubSelect") !== -1 &&
+  webHtml.indexOf("腾讯视频热播") !== -1 &&
+  webHtml.indexOf("芒果TV热播") !== -1 &&
+  webHtml.indexOf("优酷热播") !== -1 &&
+  webHtml.indexOf("爱奇艺热播") !== -1,
   "Web player missing Netflix UI / library / kids / streaming / version switcher / mobile PWA controls"
 );
 var scriptOpen = webHtml.indexOf("<script>");
@@ -464,6 +488,47 @@ assert(
   tvCnPlan3.specs[0].url.indexOf(encodeURIComponent("中国大陆")) !== -1 &&
   tvCnPlan3.specs[0].url.indexOf("start=0") !== -1,
   "tv/cn must use tv_domestic count=20 on pg=1 with fallbackContinues and switch to new_search_subjects on pg=3"
+);
+
+var rexxarRecUrl = buildDoubanRexxarRecommendUrl("腾讯视频", "2025", "hot", 20);
+assert(
+  rexxarRecUrl.indexOf("rexxar/api/v2/tv/recommend") !== -1 &&
+  rexxarRecUrl.indexOf("start=20") !== -1 &&
+  rexxarRecUrl.indexOf("sort=U") !== -1 &&
+  rexxarRecUrl.indexOf(encodeURIComponent("腾讯视频,2025")) !== -1,
+  "buildDoubanRexxarRecommendUrl must encode platformTag,year, start, and sort=U"
+);
+
+var cnPlatPlan2 = getDoubanPagePlan("cn_platform", "all", "mango", "all", "hot", 2);
+assert(
+  cnPlatPlan2.specs.length === 1 &&
+  cnPlatPlan2.specs[0].url.indexOf("rexxar/api/v2/tv/recommend") !== -1 &&
+  cnPlatPlan2.specs[0].url.indexOf(encodeURIComponent("芒果TV")) !== -1 &&
+  cnPlatPlan2.specs[0].url.indexOf("start=20") !== -1,
+  "cn_platform/mango pg=2 must query tv/recommend for 芒果TV at start=20"
+);
+
+var varJpKrPlan1 = getDoubanPagePlan("variety", "jp_kr", "all", "all", "hot", 1);
+assert(
+  varJpKrPlan1.specs.length === 1 &&
+  varJpKrPlan1.specs[0].url.indexOf("new_search_subjects") !== -1 &&
+  varJpKrPlan1.specs[0].url.indexOf(encodeURIComponent("综艺")) !== -1 &&
+  varJpKrPlan1.specs[0].url.indexOf(encodeURIComponent("韩国")) !== -1,
+  "variety/jp_kr pg=1 must query new_search_subjects with 综艺 and 韩国"
+);
+
+var recommendParsed = parseDoubanHotItems({
+  items: [
+    { id: "1", title: "此刻的生活", year: "2026", card_subtitle: "2026 / 中国大陆 / 剧情", rating: { value: 8.1 }, pic: { normal: "https://img3.doubanio.com/x.jpg" }, episodes_info: "30集全" }
+  ]
+});
+assert(
+  recommendParsed.length === 1 &&
+  recommendParsed[0].title === "此刻的生活" &&
+  recommendParsed[0].year === "2026" &&
+  recommendParsed[0].region === "cn" &&
+  recommendParsed[0].rating === "8.1",
+  "parseDoubanHotItems must parse obj.items from tv/recommend"
 );
 
 var doubanParsed = parseDoubanHotItems({

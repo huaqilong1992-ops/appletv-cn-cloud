@@ -385,15 +385,15 @@ export function buildForwardManifest(workerOrigin, token = "") {
   const basePrefix = buildBasePrefix(workerOrigin, token);
   return {
     title: "Apple TV 极简云端聚合",
-    description: "自动屏蔽杂乱分类并清除 M3U8 切片贴片广告，音视频直连 CDN。",
+    description: "同步网页版精选频道（腾/芒/优/爱、Netflix/Disney+、综艺、儿童双语）与去广告 M3U8 边缘缓存播放。",
     icon: "https://raw.githubusercontent.com/huangxd-/ForwardWidgets/main/icon.png",
     widgets: [
       {
         id: "appletv.cn.clean.vod",
         title: "家庭极简影视（去广告）",
-        description: "自动切换健康源、仅保留电影/剧集/综艺/动漫/纪录片/少儿分类并过滤切片广告。",
+        description: "内置今日热播、腾芒优爱、海外平台、热门综艺、儿童双语动画与多源聚合播放（M3U8 边缘缓存加速）。",
         requiredVersion: "0.0.1",
-        version: "1.1.0",
+        version: "2.0.0",
         author: "appletv-cn-cloud",
         url: `${basePrefix}/forward/vod-widget.js`,
       },
@@ -410,16 +410,281 @@ export function buildForwardWidgetJs(sources, workerOrigin, token = "") {
   return `var WidgetMetadata = {
   id: "appletv.cn.clean.vod",
   title: "家庭极简影视（去广告）",
-  description: "经 Cloudflare Worker 自动换源、过滤分类与 M3U8 切片广告的家庭影院模块",
+  description: "经 Cloudflare Worker 聚合推荐、M3U8 边缘缓存与切片去广告的 Apple TV 影院模块",
   author: "appletv-cn-cloud",
   site: "${workerOrigin}",
-  version: "1.1.0",
+  version: "2.0.0",
   requiredVersion: "0.0.1",
   detailCacheDuration: 300,
   modules: [
     {
-      title: "最新影视",
-      description: "按分类浏览去广告影视列表",
+      title: "今日热播剧集",
+      description: "同步豆瓣/全网热播剧榜，支持地区、年份与评分排序",
+      requiresWebView: false,
+      functionName: "loadTvHot",
+      sectionMode: false,
+      cacheDuration: 300,
+      params: [
+        {
+          name: "region",
+          title: "地区",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部地区", value: "all" },
+            { title: "中国大陆", value: "cn" },
+            { title: "港澳台", value: "hk_tw" },
+            { title: "日韩", value: "jp_kr" },
+            { title: "欧美", value: "west" }
+          ]
+        },
+        {
+          name: "year",
+          title: "年份",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部年份", value: "all" },
+            { title: "2026", value: "2026" },
+            { title: "2025", value: "2025" },
+            { title: "2024", value: "2024" },
+            { title: "2023", value: "2023" },
+            { title: "2022及更早", value: "earlier" }
+          ]
+        },
+        {
+          name: "sort",
+          title: "排序",
+          type: "enumeration",
+          value: "hot",
+          enumOptions: [
+            { title: "热播推荐", value: "hot" },
+            { title: "最新上线", value: "latest" },
+            { title: "高分优先", value: "rating" }
+          ]
+        },
+        { name: "pg", title: "页码", type: "page", value: "1" }
+      ]
+    },
+    {
+      title: "国内平台热播（腾/芒/优/爱）",
+      description: "分别抓取腾讯视频、芒果TV、优酷、爱奇艺近期热播片单",
+      requiresWebView: false,
+      functionName: "loadCnPlatform",
+      sectionMode: false,
+      cacheDuration: 300,
+      params: [
+        {
+          name: "sub",
+          title: "平台",
+          type: "enumeration",
+          value: "tencent",
+          enumOptions: [
+            { title: "腾讯视频", value: "tencent" },
+            { title: "芒果TV", value: "mango" },
+            { title: "优酷", value: "youku" },
+            { title: "爱奇艺", value: "iqiyi" },
+            { title: "四大平台合集", value: "all" }
+          ]
+        },
+        {
+          name: "year",
+          title: "年份",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部年份", value: "all" },
+            { title: "2026", value: "2026" },
+            { title: "2025", value: "2025" },
+            { title: "2024", value: "2024" },
+            { title: "2023", value: "2023" }
+          ]
+        },
+        {
+          name: "sort",
+          title: "排序",
+          type: "enumeration",
+          value: "hot",
+          enumOptions: [
+            { title: "热播推荐", value: "hot" },
+            { title: "最新上线", value: "latest" },
+            { title: "高分优先", value: "rating" }
+          ]
+        },
+        { name: "pg", title: "页码", type: "page", value: "1" }
+      ]
+    },
+    {
+      title: "海外平台热播（Netflix / Disney+）",
+      description: "Netflix、Disney+、HBO、Apple TV+、Amazon/BBC 热播专栏",
+      requiresWebView: false,
+      functionName: "loadStreaming",
+      sectionMode: false,
+      cacheDuration: 300,
+      params: [
+        {
+          name: "sub",
+          title: "海外平台",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部海外", value: "all" },
+            { title: "Netflix 奈飞", value: "netflix" },
+            { title: "Disney+ 迪士尼", value: "disney" },
+            { title: "HBO / Max", value: "hbo" },
+            { title: "Apple TV+", value: "appletv" },
+            { title: "Amazon / BBC", value: "other_stream" }
+          ]
+        },
+        {
+          name: "year",
+          title: "年份",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部年份", value: "all" },
+            { title: "2026", value: "2026" },
+            { title: "2025", value: "2025" },
+            { title: "2024", value: "2024" },
+            { title: "2022及更早", value: "earlier" }
+          ]
+        },
+        {
+          name: "sort",
+          title: "排序",
+          type: "enumeration",
+          value: "hot",
+          enumOptions: [
+            { title: "热播推荐", value: "hot" },
+            { title: "高分优先", value: "rating" },
+            { title: "最新上线", value: "latest" }
+          ]
+        },
+        { name: "pg", title: "页码", type: "page", value: "1" }
+      ]
+    },
+    {
+      title: "热门综艺",
+      description: "国产、港台、日韩及欧美热门综艺榜单",
+      requiresWebView: false,
+      functionName: "loadVariety",
+      sectionMode: false,
+      cacheDuration: 300,
+      params: [
+        {
+          name: "region",
+          title: "地区",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部地区", value: "all" },
+            { title: "中国大陆", value: "cn" },
+            { title: "港澳台", value: "hk_tw" },
+            { title: "日韩", value: "jp_kr" },
+            { title: "欧美", value: "west" }
+          ]
+        },
+        {
+          name: "year",
+          title: "年份",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部年份", value: "all" },
+            { title: "2026", value: "2026" },
+            { title: "2025", value: "2025" },
+            { title: "2024", value: "2024" }
+          ]
+        },
+        {
+          name: "sort",
+          title: "排序",
+          type: "enumeration",
+          value: "hot",
+          enumOptions: [
+            { title: "热播推荐", value: "hot" },
+            { title: "最新上线", value: "latest" },
+            { title: "高分优先", value: "rating" }
+          ]
+        },
+        { name: "pg", title: "页码", type: "page", value: "1" }
+      ]
+    },
+    {
+      title: "热门电影",
+      description: "院线及热门流媒体高分电影",
+      requiresWebView: false,
+      functionName: "loadMovieHot",
+      sectionMode: false,
+      cacheDuration: 300,
+      params: [
+        {
+          name: "region",
+          title: "地区",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部地区", value: "all" },
+            { title: "中国大陆", value: "cn" },
+            { title: "港澳台", value: "hk_tw" },
+            { title: "日韩", value: "jp_kr" },
+            { title: "欧美", value: "west" }
+          ]
+        },
+        {
+          name: "year",
+          title: "年份",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部年份", value: "all" },
+            { title: "2026", value: "2026" },
+            { title: "2025", value: "2025" },
+            { title: "2024", value: "2024" },
+            { title: "2022及更早", value: "earlier" }
+          ]
+        },
+        {
+          name: "sort",
+          title: "排序",
+          type: "enumeration",
+          value: "hot",
+          enumOptions: [
+            { title: "热播推荐", value: "hot" },
+            { title: "高分优先", value: "rating" },
+            { title: "最新上线", value: "latest" }
+          ]
+        },
+        { name: "pg", title: "页码", type: "page", value: "1" }
+      ]
+    },
+    {
+      title: "儿童动画与双语启蒙",
+      description: "精选适龄中文/英文动画、迪士尼皮克斯及英文儿歌自然拼读",
+      requiresWebView: false,
+      functionName: "loadKids",
+      sectionMode: false,
+      cacheDuration: 300,
+      params: [
+        {
+          name: "sub",
+          title: "专题",
+          type: "enumeration",
+          value: "all",
+          enumOptions: [
+            { title: "全部儿童", value: "all" },
+            { title: "中文动画", value: "cn" },
+            { title: "英文原声", value: "en" },
+            { title: "迪士尼·皮克斯", value: "disney" },
+            { title: "英文儿歌与拼读", value: "phonics" }
+          ]
+        },
+        { name: "pg", title: "页码", type: "page", value: "1" }
+      ]
+    },
+    {
+      title: "全部片源（按线路浏览）",
+      description: "按采集线路与分类浏览全量片库",
       requiresWebView: false,
       functionName: "loadVodList",
       sectionMode: false,
@@ -449,7 +714,7 @@ export function buildForwardWidgetJs(sources, workerOrigin, token = "") {
     },
     {
       title: "片名搜索",
-      description: "搜索影视剧集",
+      description: "跨全站检索影视剧集与动画",
       requiresWebView: false,
       functionName: "searchVod",
       sectionMode: false,
@@ -477,6 +742,47 @@ function buildApiUrl(sourceKey, query) {
   return "${basePrefix}/vod/" + key + "/api.php/provide/vod/?" + query;
 }
 
+function buildDiscoverUrl(params) {
+  var kind = (params && params.kind) || "tv";
+  var sub = (params && params.sub) || "all";
+  var region = (params && params.region) || "all";
+  var year = (params && params.year) || "all";
+  var sort = (params && params.sort) || "hot";
+  var pg = (params && params.pg) || "1";
+  return (
+    "${basePrefix}/discover/hot?kind=" + encodeURIComponent(kind) +
+    "&sub=" + encodeURIComponent(sub) +
+    "&region=" + encodeURIComponent(region) +
+    "&year=" + encodeURIComponent(year) +
+    "&sort=" + encodeURIComponent(sort) +
+    "&pg=" + encodeURIComponent(pg)
+  );
+}
+
+function parseVodPlayEpisodes(vodPlayUrl) {
+  var raw = String(vodPlayUrl || "");
+  var eps = [];
+  var groups = raw.split("$$$");
+  for (var gi = 0; gi < groups.length; gi++) {
+    var segs = groups[gi].split("#");
+    var m3u8Eps = [];
+    for (var si = 0; si < segs.length; si++) {
+      var seg = segs[si].trim();
+      if (!seg) continue;
+      var dollar = seg.indexOf("$");
+      var name = dollar >= 0 ? seg.slice(0, dollar).trim() : ("第" + (m3u8Eps.length + 1) + "集");
+      var url = dollar >= 0 ? seg.slice(dollar + 1).trim() : seg;
+      if (/^https?:\\/\\//i.test(url) && (url.indexOf(".m3u8") !== -1 || url.indexOf("/m3u8") !== -1)) {
+        m3u8Eps.push({ id: String(m3u8Eps.length), type: "url", title: name || "正片", videoUrl: url });
+      }
+    }
+    if (m3u8Eps.length > eps.length) {
+      eps = m3u8Eps;
+    }
+  }
+  return eps;
+}
+
 function mapVodItems(list) {
   if (!Array.isArray(list)) return [];
   return list.map(function (item) {
@@ -490,6 +796,72 @@ function mapVodItems(list) {
       link: buildApiUrl("auto", "ac=detail&ids=" + encodeURIComponent(String(item.vod_id)))
     };
   });
+}
+
+function mapDiscoverItems(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(function (it) {
+    var title = String(it.title || "").trim();
+    return {
+      id: String(it.id || title),
+      type: "url",
+      title: title,
+      posterPath: it.cover || "",
+      releaseDate: it.year || "",
+      rating: it.rating ? String(it.rating) : "",
+      description: [it.rating ? ("豆瓣 " + it.rating) : "", it.remarks || it.subtitle || ""].filter(Boolean).join(" · "),
+      link: buildApiUrl("auto", "ac=detail&wd=" + encodeURIComponent(title)) + "&_exactTitle=" + encodeURIComponent(title)
+    };
+  });
+}
+
+async function loadDiscover(params) {
+  var resp = await Widget.http.get(buildDiscoverUrl(params));
+  var data = typeof resp.data === "string" ? JSON.parse(resp.data) : resp.data;
+  return mapDiscoverItems(data && data.items);
+}
+
+async function loadTvHot(params) { return loadDiscover(Object.assign({}, params || {}, { kind: "tv" })); }
+async function loadCnPlatform(params) { return loadDiscover(Object.assign({}, params || {}, { kind: "cn_platform" })); }
+async function loadStreaming(params) { return loadDiscover(Object.assign({}, params || {}, { kind: "streaming" })); }
+async function loadVariety(params) { return loadDiscover(Object.assign({}, params || {}, { kind: "variety" })); }
+async function loadMovieHot(params) { return loadDiscover(Object.assign({}, params || {}, { kind: "movie" })); }
+async function loadKids(params) { return loadDiscover(Object.assign({}, params || {}, { kind: "kids" })); }
+
+async function loadDetail(link) {
+  var rawUrl = (typeof link === "string" ? link : (link && link.link)) || "";
+  if (!rawUrl) return null;
+  var exactTitle = "";
+  var matchExact = /&_exactTitle=([^&]+)/.exec(rawUrl);
+  if (matchExact) {
+    exactTitle = decodeURIComponent(matchExact[1] || "");
+    rawUrl = rawUrl.replace(/&_exactTitle=[^&]+/, "");
+  }
+  var resp = await Widget.http.get(rawUrl);
+  var data = typeof resp.data === "string" ? JSON.parse(resp.data) : resp.data;
+  var list = (data && data.list) || [];
+  if (!list.length) return null;
+  var chosen = list[0];
+  if (exactTitle) {
+    var normTarget = exactTitle.toLowerCase();
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].vod_name || "").trim().toLowerCase() === normTarget) {
+        chosen = list[i];
+        break;
+      }
+    }
+  }
+  var episodes = parseVodPlayEpisodes(chosen.vod_play_url);
+  return {
+    id: String(chosen.vod_id || ""),
+    type: "url",
+    title: chosen.vod_name || exactTitle || "",
+    posterPath: chosen.vod_pic || "",
+    releaseDate: chosen.vod_year || "",
+    description: String(chosen.vod_content || chosen.vod_blurb || chosen.vod_remarks || "").replace(/<[^>]+>/g, " ").trim(),
+    videoUrl: episodes.length ? episodes[0].videoUrl : "",
+    episodeItems: episodes
+  };
 }
 
 async function loadVodList(params) {
@@ -1562,6 +1934,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         <button class="nf-nav-link" data-view="tv" type="button">剧集</button>
         <button class="nf-nav-link" data-view="movie" type="button">电影</button>
         <button class="nf-nav-link" data-view="kids" type="button">儿童动画</button>
+        <button class="nf-nav-link" data-view="variety" type="button">综艺</button>
         <button class="nf-nav-link" data-view="streaming" type="button">海外平台</button>
         <button class="nf-nav-link" data-view="library" type="button">全部片源</button>
         <button class="nf-nav-link" data-view="live" type="button">电视直播</button>
@@ -1627,6 +2000,13 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
           <option value="hbo">HBO / Max</option>
           <option value="appletv">Apple TV+</option>
           <option value="other_stream">Amazon / BBC</option>
+        </select>
+        <select class="nf-select hidden" id="cnPlatSubSelect" title="国内平台">
+          <option value="tencent">腾讯视频</option>
+          <option value="mango">芒果TV</option>
+          <option value="youku">优酷</option>
+          <option value="iqiyi">爱奇艺</option>
+          <option value="all">四大平台合集</option>
         </select>
         <select class="nf-select hidden" id="regionSelect" title="地区筛选">
           <option value="all">全部地区</option>
@@ -1768,6 +2148,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     movie: "电影",
     kids: "儿童动画 · 探索精选",
     streaming: "海外平台 · Netflix / Disney+",
+    cn_platform: "国内平台 · 腾讯 / 芒果 / 优酷 / 爱奇艺",
     library: "全部片源",
     anime: "热门动漫",
     variety: "热门综艺"
@@ -1778,6 +2159,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     previousBrowseView: "tv",
     kidsSub: "all",
     streamSub: "all",
+    cnPlatSub: "tencent",
     region: "all",
     year: "all",
     sort: "hot",
@@ -2239,7 +2621,12 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     var rowDefs = [
       { id: "rowTop10", title: "今日热播 Top 10", qs: "kind=tv&region=all&year=all&sort=hot", isTop10: true, targetView: "tv" },
       { id: "rowNetflix", title: "Netflix 奈飞精选", qs: "kind=streaming&sub=netflix&sort=hot", targetView: "streaming", sub: "netflix" },
+      { id: "rowTencent", title: "腾讯视频热播", qs: "kind=cn_platform&sub=tencent&sort=hot", targetView: "cn_platform", sub: "tencent" },
+      { id: "rowMango", title: "芒果TV热播", qs: "kind=cn_platform&sub=mango&sort=hot", targetView: "cn_platform", sub: "mango" },
+      { id: "rowYouku", title: "优酷热播", qs: "kind=cn_platform&sub=youku&sort=hot", targetView: "cn_platform", sub: "youku" },
+      { id: "rowIqiyi", title: "爱奇艺热播", qs: "kind=cn_platform&sub=iqiyi&sort=hot", targetView: "cn_platform", sub: "iqiyi" },
       { id: "rowDisney", title: "Disney+ 迪士尼与海外热剧", qs: "kind=streaming&sub=disney&sort=hot", targetView: "streaming", sub: "disney" },
+      { id: "rowVariety", title: "热门综艺推荐", qs: "kind=variety&region=all&year=all&sort=hot", targetView: "variety" },
       { id: "rowMovies", title: "热门电影推荐", qs: "kind=movie&region=all&year=all&sort=hot", targetView: "movie" },
       { id: "rowKidsEn", title: "儿童动画 · 英文启蒙与迪士尼", qs: "kind=kids&sub=en&sort=hot", targetView: "kids", sub: "en" },
       { id: "rowKidsPhonics", title: "儿童英文儿歌与自然拼读", qs: "kind=kids&sub=phonics&sort=hot", targetView: "kids", sub: "phonics" },
@@ -2271,6 +2658,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
           onExplore: function () {
             if (def.targetView === "streaming" && def.sub) state.streamSub = def.sub;
             if (def.targetView === "kids" && def.sub) state.kidsSub = def.sub;
+            if (def.targetView === "cn_platform" && def.sub) state.cnPlatSub = def.sub;
             navigateView(def.targetView, true);
           }
         });
@@ -2279,10 +2667,16 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     }
 
     appendHomeRows(rowDefs.slice(0, 2), heroBatch);
-    var restResults = await Promise.all(
-      rowDefs.slice(2).map(function (def) { return fetchDiscoverSafe(def.qs); })
+    await new Promise(function (r) { setTimeout(r, 180); });
+    var midResults = await Promise.all(
+      rowDefs.slice(2, 6).map(function (def) { return fetchDiscoverSafe(def.qs); })
     );
-    appendHomeRows(rowDefs.slice(2), restResults);
+    appendHomeRows(rowDefs.slice(2, 6), midResults);
+    await new Promise(function (r) { setTimeout(r, 180); });
+    var restResults = await Promise.all(
+      rowDefs.slice(6).map(function (def) { return fetchDiscoverSafe(def.qs); })
+    );
+    appendHomeRows(rowDefs.slice(6), restResults);
   }
 
   function syncFilterControlsUI() {
@@ -2295,13 +2689,15 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     byId("catSelect").classList.toggle("hidden", isSearch || v !== "library");
     byId("kidsSubSelect").classList.toggle("hidden", isSearch || v !== "kids");
     byId("streamSubSelect").classList.toggle("hidden", isSearch || v !== "streaming");
-    byId("regionSelect").classList.toggle("hidden", v === "kids" || v === "streaming");
+    byId("cnPlatSubSelect").classList.toggle("hidden", isSearch || v !== "cn_platform");
+    byId("regionSelect").classList.toggle("hidden", v === "kids" || v === "streaming" || v === "cn_platform");
     byId("yearSelect").classList.toggle("hidden", v === "kids");
     byId("kidsQuickChips").classList.toggle("hidden", isSearch || v !== "kids");
 
     byId("catSelect").value = state.tid;
     byId("kidsSubSelect").value = state.kidsSub;
     byId("streamSubSelect").value = state.streamSub;
+    byId("cnPlatSubSelect").value = state.cnPlatSub;
     byId("regionSelect").value = state.region;
     byId("yearSelect").value = state.year;
     byId("sortSelect").value = state.sort;
@@ -2331,7 +2727,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       try {
         var subParam = state.view === "kids"
           ? state.kidsSub
-          : (state.view === "streaming" ? state.streamSub : "all");
+          : (state.view === "streaming"
+            ? state.streamSub
+            : (state.view === "cn_platform" ? state.cnPlatSub : "all"));
         var dUrl =
           BASE +
           "/discover/hot?kind=" + encodeURIComponent(state.view) +
@@ -3278,6 +3676,11 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     state.pg = 1;
     loadBrowseGrid();
   });
+  byId("cnPlatSubSelect").addEventListener("change", function (e) {
+    state.cnPlatSub = e.target.value || "tencent";
+    state.pg = 1;
+    loadBrowseGrid();
+  });
   byId("regionSelect").addEventListener("change", function (e) {
     state.region = e.target.value || "all";
     state.pg = 1;
@@ -4122,6 +4525,23 @@ export function buildDoubanNewSearchUrl(tags, country = "", year = "all", sort =
   return `${url}&start=${safeStart}`;
 }
 
+export function buildDoubanRexxarRecommendUrl(platformTag, year = "all", sort = "hot", start = 0) {
+  const yf = String(year || "all").trim().toLowerCase();
+  const s = String(sort || "hot").toLowerCase();
+  const sortToken =
+    s === "rating"
+      ? "S"
+      : s === "latest" || s === "year_desc"
+      ? "R"
+      : yf === "earlier"
+      ? "T"
+      : "U";
+  const tags = /^\d{4}$/.test(yf) ? `${platformTag},${yf}` : String(platformTag || "");
+  const safeStart = Math.max(0, Number(start) || 0);
+  const selectedCat = encodeURIComponent(JSON.stringify({ 类型: "电视剧" }));
+  return `https://m.douban.com/rexxar/api/v2/tv/recommend?refresh=0&start=${safeStart}&count=20&selected_categories=${selectedCat}&uncollect=false&tags=${encodeURIComponent(tags)}&sort=${sortToken}`;
+}
+
 /**
  * Normalizes Douban Rexxar (`subject_collection_items`), `search_subjects`
  * (`subjects`), and `new_search_subjects` (`data`) JSON payloads into unified
@@ -4131,10 +4551,16 @@ export function parseDoubanHotItems(payload, defaultRegionBucket = "other", defa
   const obj = typeof payload === "string" ? JSON.parse(payload) : payload || {};
   const list = [];
 
-  if (Array.isArray(obj.subject_collection_items)) {
-    for (let i = 0; i < obj.subject_collection_items.length; i++) {
-      const it = obj.subject_collection_items[i];
-      if (!it || !it.title) continue;
+  const rexxarItems = Array.isArray(obj.subject_collection_items)
+    ? obj.subject_collection_items
+    : Array.isArray(obj.items)
+    ? obj.items
+    : null;
+
+  if (rexxarItems) {
+    for (let i = 0; i < rexxarItems.length; i++) {
+      const it = rexxarItems[i];
+      if (!it || !it.title || it.card === "ad") continue;
       const subtitle = String(it.card_subtitle || "").trim();
       const yearMatch = /(19\d{2}|20\d{2})/.exec(subtitle);
       const year = it.year ? String(it.year) : yearMatch ? yearMatch[1] : defaultYear || "";
@@ -4334,6 +4760,38 @@ export function getDoubanPagePlan(kind, region, sub = "all", year = "all", sort 
     );
   }
 
+  if (kind === "cn_platform") {
+    const CN_PLATFORM_TAGS = {
+      tencent: "腾讯视频",
+      mango: "芒果TV",
+      youku: "优酷",
+      iqiyi: "爱奇艺",
+    };
+    const platTag = CN_PLATFORM_TAGS[sub];
+    if (platTag) {
+      const start = (safePg - 1) * 20;
+      return {
+        specs: [{ url: buildDoubanRexxarRecommendUrl(platTag, year, sort, start), defRegion: "cn", defYear, expectedCount: 20 }],
+        pagesPerChunk: 1,
+        pageInChunk: 0,
+        chunkIdx: safePg - 1,
+        sequential: true,
+        fallbackContinues: false,
+        modeKey: "cn_" + sub,
+      };
+    }
+    return makeRoundRobinPlan(
+      ["腾讯视频", "芒果TV", "优酷", "爱奇艺"].map((t) => (st) => ({
+        url: buildDoubanRexxarRecommendUrl(t, year, sort, st),
+        defRegion: "cn",
+        defYear,
+        expectedCount: 20,
+      })),
+      safePg,
+      "cn_all"
+    );
+  }
+
   // Whenever user picks a specific year OR non-default sort, query Douban new_search_subjects natively!
   if (!isDefaultYearAndSort) {
     const baseTag =
@@ -4426,6 +4884,22 @@ export function getDoubanPagePlan(kind, region, sub = "all", year = "all", sort 
   }
 
   if (kind === "variety") {
+    if (region !== "all") {
+      const countries = countriesForRegion(region);
+      if (countries.length === 1) {
+        return makeSingleNewSearchPlan("综艺", countries[0], region, "T", safePg, "var_" + region);
+      }
+      return makeRoundRobinPlan(
+        countries.map((c) => (st) => ({
+          url: buildDoubanNewSearchUrl("综艺", c, year, sort, "T", st),
+          defRegion: region,
+          defYear,
+          expectedCount: 20,
+        })),
+        safePg,
+        "var_" + region
+      );
+    }
     if (safePg <= 3) {
       const start = (safePg - 1) * 20;
       return {
@@ -4538,7 +5012,9 @@ export function getDoubanPagePlan(kind, region, sub = "all", year = "all", sort 
 
 async function fetchDoubanSpecOnce(spec) {
   const referer =
-    spec.url.indexOf("m.douban.com") !== -1
+    spec.url.indexOf("rexxar/api/v2/tv/recommend") !== -1
+      ? "https://movie.douban.com/tv/"
+      : spec.url.indexOf("m.douban.com") !== -1
       ? "https://m.douban.com/tv/"
       : spec.url.indexOf("new_search_subjects") !== -1
       ? "https://movie.douban.com/tag/"
@@ -4657,6 +5133,9 @@ function matchMacCmsClassForDiscover(typeName, kind, region, sub = "all") {
   if (kind === "movie") {
     return /电影|动作|喜剧|爱情|科幻|恐怖|剧情|战争|惊悚|家庭|古装|历史|悬疑|犯罪|灾难|记录片|纪录片|动画片/.test(t);
   }
+  if (kind === "cn_platform") {
+    return /剧|连续剧|综艺/.test(t);
+  }
   if (kind === "variety") {
     if (!/综艺/.test(t)) return false;
   } else if (kind === "anime") {
@@ -4772,7 +5251,7 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
   const orderedCandidates = pickDiscoverCandidateSources(sources, kind, sub).slice(0, 3);
   if (!orderedCandidates.length) return { items: [], pageCount: 1, total: 0 };
 
-  const applyRegionCheck = kind !== "kids" && kind !== "streaming" && region !== "all";
+  const applyRegionCheck = kind !== "kids" && kind !== "streaming" && kind !== "cn_platform" && region !== "all";
 
   for (let cIdx = 0; cIdx < orderedCandidates.length; cIdx++) {
     const candidate = orderedCandidates[cIdx];
@@ -4993,7 +5472,7 @@ export default {
     }
 
     if (routePath === "/discover/hot") {
-      const allowedKinds = ["tv", "movie", "variety", "anime", "kids", "streaming"];
+      const allowedKinds = ["tv", "movie", "variety", "anime", "kids", "streaming", "cn_platform"];
       const kind = allowedKinds.includes(query.kind) ? query.kind : "tv";
       const region = ["all", "cn", "hk_tw", "jp_kr", "west"].includes(query.region) ? query.region : "all";
       const sub = String(query.sub || "all").trim().toLowerCase() || "all";
@@ -5035,7 +5514,7 @@ export default {
           const pool = await fetchDoubanHotPool(kind, region, sub, year, sort, pg);
           let filtered = pool.items.filter((it) => {
             if (kind === "kids" && KIDS_UNSAFE_TITLE_RE.test(it.title || "")) return false;
-            if (kind !== "kids" && kind !== "streaming" && region !== "all" && it.region !== region) {
+            if (kind !== "kids" && kind !== "streaming" && kind !== "cn_platform" && region !== "all" && it.region !== region) {
               return false;
             }
             if (it.year && !matchesYearFilter(it.year, year)) return false;
