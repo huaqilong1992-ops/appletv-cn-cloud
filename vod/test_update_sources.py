@@ -134,7 +134,7 @@ class TestVodUpdateSources(unittest.TestCase):
 
         def fake_probe(api):
             if "wujinapi.me" in api:
-                return {"ok": True, "format": "json", "m3u8_verified": True, "latency_ms": 950}
+                return {"ok": True, "format": "json", "m3u8_verified": False, "latency_ms": 950}
             return {"ok": True, "format": "json", "m3u8_verified": True, "latency_ms": 120}
 
         healthy, _failed, _stats = update_sources.build_healthy_sources(

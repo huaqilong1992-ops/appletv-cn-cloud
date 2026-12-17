@@ -381,6 +381,11 @@ assert(
   "Douban new_search_subjects data array parsing failed"
 );
 
+assert(KIDS_UNSAFE_TITLE_RE.test("瑞克和莫蒂第九季") === true, "KIDS_UNSAFE_TITLE_RE must block 瑞克和莫蒂");
+assert(KIDS_UNSAFE_TITLE_RE.test("逆天邪神年番") === true, "KIDS_UNSAFE_TITLE_RE must block 逆天邪神年番");
+assert(KIDS_UNSAFE_TITLE_RE.test("布鲁伊第三季") === false, "KIDS_UNSAFE_TITLE_RE must allow 布鲁伊");
+assert(KIDS_UNSAFE_TITLE_RE.test("English Singsing_Phonics") === false, "KIDS_UNSAFE_TITLE_RE must allow English Singsing");
+
 "ALL WORKER JS TESTS PASSED";
 """
 

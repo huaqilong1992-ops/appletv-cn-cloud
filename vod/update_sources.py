@@ -352,8 +352,8 @@ def build_healthy_sources(raw_items, config, probe_fn=None, enable_probe=True):
 
     healthy.sort(
         key=lambda s: (
-            0 if s.get("m3u8_verified") else 1,
             0 if s.get("_preferred") else 1,
+            0 if s.get("m3u8_verified") else 1,
             s["latency_ms"],
             s["key"],
         )

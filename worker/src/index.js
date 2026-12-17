@@ -2756,6 +2756,8 @@ const REGION_LABELS = {
   other: "其他",
 };
 const DISCOVER_NOISE_TYPE_RE = /体育|足球|NBA|CBA|LPL|WCBA|德甲|英超|西甲|意甲|法甲|篮球|明星|短片|解说|预告/i;
+const KIDS_UNSAFE_TITLE_RE =
+  /瑞克和莫蒂|恶搞之家|南方公园|极恶老大|辛普森|进击的巨人|电锯人|鬼灭|咒术|逆天邪神|斗破|完美世界|吞噬星空|一念永恒|凡人修仙|灵境行者|长生未央|掌中听澜|杀手|谋杀|血腥|恐怖|丧尸|解说/i;
 
 /**
  * Maps upstream area/category strings into one of:
@@ -3155,10 +3157,8 @@ function matchMacCmsClassForDiscover(typeName, kind, region, sub = "all") {
   if (!t || DISCOVER_NOISE_TYPE_RE.test(t)) return false;
 
   if (kind === "kids") {
-    if (sub === "phonics") return /儿童|儿歌|少儿|有声动漫/i.test(t);
-    if (sub === "cn") return /中国动漫|国产动漫|动画片|儿童|少儿/i.test(t);
-    if (sub === "en" || sub === "disney") return /欧美动漫|海外动漫|动漫电影|动画电影|动画片/i.test(t);
-    return /儿童|儿歌|少儿|动画片|欧美动漫|中国动漫|国产动漫|动漫电影|动画电影/i.test(t);
+    if (sub === "phonics") return /儿童|儿歌|少儿|早教|幼教|有声动漫/i.test(t);
+    return /儿童|儿歌|少儿|早教|幼教/i.test(t);
   }
   if (kind === "streaming") {
     if (sub === "netflix") return /netflix|奈飞/i.test(t);
@@ -3205,12 +3205,6 @@ function selectTargetTypeIds(classes, kind, region, sub) {
     .map((c) => String(c.type_id));
   if (ids.length > 0) return { ids, matchedSub: sub };
 
-  if (kind === "kids" && sub === "phonics") {
-    ids = classes
-      .filter((c) => matchMacCmsClassForDiscover(c.type_name, "kids", region, "en"))
-      .map((c) => String(c.type_id));
-    if (ids.length > 0) return { ids, matchedSub: "en" };
-  }
   if (kind === "streaming" && sub === "netflix") {
     ids = classes
       .filter((c) => matchMacCmsClassForDiscover(c.type_name, "streaming", region, "all"))
@@ -3218,6 +3212,67 @@ function selectTargetTypeIds(classes, kind, region, sub) {
     if (ids.length > 0) return { ids, matchedSub: "all" };
   }
   return { ids: [], matchedSub: sub };
+}
+
+const KIDS_SAFE_KEYWORDS = {
+  cn: ["熊出没", "喜羊羊", "超级飞侠", "猪猪侠", "大耳朵图图", "哪吒"],
+  en: ["布鲁伊", "小猪佩奇", "海底小纵队", "小羊肖恩", "帕丁顿熊", "汪汪队"],
+  disney: ["冰雪奇缘", "疯狂动物城", "寻梦环游记", "玩具总动员", "头脑特工队", "海底总动员"],
+  phonics: ["English Singsing", "Dave and Ava", "海底小纵队", "布鲁伊", "小猪佩奇"],
+  all: ["布鲁伊", "小猪佩奇", "熊出没", "汪汪队", "冰雪奇缘", "疯狂动物城"],
+};
+
+async function fetchKidsKeywordSafeFallback(sources, workerOrigin, token, env, sub, sort) {
+  const blockedRegex = buildBlockedRegex(env);
+  const adFilterEnabled = String(env.ENABLE_AD_FILTER || "true").toLowerCase() !== "false";
+  const orderedCandidates = pickDiscoverCandidateSources(sources, "kids", sub).slice(0, 2);
+  if (!orderedCandidates.length) return [];
+
+  const keywords = (KIDS_SAFE_KEYWORDS[sub] || KIDS_SAFE_KEYWORDS.all).slice(0, 4);
+
+  for (let cIdx = 0; cIdx < orderedCandidates.length; cIdx++) {
+    const candidate = orderedCandidates[cIdx];
+    const responses = await Promise.all(
+      keywords.map((kw) =>
+        queryUpstreamVod(candidate, ["ac=detail", "pg=1", `wd=${encodeURIComponent(kw)}`], false).catch(() => null)
+      )
+    );
+    const collected = [];
+    const seenNames = new Set();
+    for (let rIdx = 0; rIdx < responses.length; rIdx++) {
+      const res = responses[rIdx];
+      if (!res || !res.ok || res.kind !== "json") continue;
+      const cleaned = filterMacCmsJson(res.data, workerOrigin, token, {
+        enableAdFilter: adFilterEnabled,
+        blockedRegex,
+      });
+      for (const item of cleaned.list || []) {
+        if (DISCOVER_NOISE_TYPE_RE.test(item.type_name || "")) continue;
+        if (KIDS_UNSAFE_TITLE_RE.test(item.vod_name || "")) continue;
+        const key = String(item.vod_name || "").trim().toLowerCase();
+        if (!key || seenNames.has(key)) continue;
+        seenNames.add(key);
+        const itemRegion = normalizeRegionBucket(item.vod_area, item.type_name);
+        collected.push(
+          Object.assign({}, item, {
+            id: String(item.vod_id),
+            title: item.vod_name,
+            cover: item.vod_pic || "",
+            year: item.vod_year || "",
+            region: itemRegion,
+            regionLabel: REGION_LABELS[itemRegion] || (item.type_name || "少儿"),
+            rating: extractRatingNum(item) > 0 ? extractRatingNum(item).toFixed(1) : "",
+            remarks: item.vod_remarks || "",
+            fromDouban: false,
+          })
+        );
+      }
+    }
+    if (collected.length > 0) {
+      return rankHotMacCmsItems(collected, sort);
+    }
+  }
+  return [];
 }
 
 async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, region, year, sort, pg, sub = "all") {
@@ -3244,6 +3299,11 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
       effectiveSub = sel.matchedSub;
     }
 
+    // Never scan general mixed/donghua pages for kids when candidate lacks a native kids category
+    if (kind === "kids" && targetTypeIds.length === 0) {
+      continue;
+    }
+
     const collected = [];
     const seenNames = new Set();
     const tidTargets = targetTypeIds.length > 0 ? targetTypeIds.slice(0, 2) : [""];
@@ -3262,6 +3322,7 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
         });
         for (const item of cleaned.list || []) {
           if (DISCOVER_NOISE_TYPE_RE.test(item.type_name || "")) continue;
+          if (kind === "kids" && KIDS_UNSAFE_TITLE_RE.test(item.vod_name || "")) continue;
           if (!matchMacCmsClassForDiscover(item.type_name, kind, "all", effectiveSub)) continue;
           const itemRegion = normalizeRegionBucket(item.vod_area, item.type_name);
           if (applyRegionCheck && itemRegion !== region) continue;
@@ -3289,6 +3350,10 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
     if (collected.length > 0) {
       return rankHotMacCmsItems(collected, sort);
     }
+  }
+
+  if (kind === "kids") {
+    return fetchKidsKeywordSafeFallback(sources, workerOrigin, token, env, sub, sort);
   }
 
   return [];
