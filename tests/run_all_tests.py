@@ -268,17 +268,20 @@ var tokenParsed = extractPathToken("/t/secret123/vod/auto/api.php/provide/vod/at
 assert(tokenParsed.pathToken === "secret123" && tokenParsed.routePath === "/vod/auto/api.php/provide/vod/at/xml", "Path token extraction failed");
 
 var syncSources = buildSyncnextSources(DEFAULT_SOURCES, origin, token);
-assert(syncSources.length === 3, "Expected AutoPrimary + 2 template Syncnext sources");
-assert(syncSources[0].name === "AutoPrimary" && syncSources[0].Top === true, "First Syncnext source must be pinned AutoPrimary");
-assert(syncSources[0].api === origin + "/t/" + token + "/vod/auto/api.php/provide/vod/at/xml", "AutoPrimary API URL mismatch");
-assert(syncSources[0].api.indexOf("?") === -1, "Syncnext API URL must NOT contain query '?' so Syncnext can append ?ac=...");
+assert(syncSources.length === 4, "Expected LivingRoomCurated + AutoPrimary + 2 template Syncnext sources");
+assert(syncSources[0].name === "LivingRoomCurated" && syncSources[0].Top === true, "First Syncnext source must be pinned LivingRoomCurated");
+assert(syncSources[0].api === origin + "/t/" + token + "/vod/curated/api.php/provide/vod/at/xml", "LivingRoomCurated API URL mismatch");
+assert(syncSources[0].api.indexOf("?") === -1, "Syncnext curated API URL must NOT contain query '?' so Syncnext can append ?ac=...");
+assert(syncSources[1].name === "AutoPrimary" && syncSources[1].Top === false, "Second Syncnext source must be AutoPrimary with Top=false");
+assert(syncSources[1].api === origin + "/t/" + token + "/vod/auto/api.php/provide/vod/at/xml", "AutoPrimary API URL mismatch");
+assert(syncSources[1].api.indexOf("?") === -1, "Syncnext auto API URL must NOT contain query '?'");
 
 var twelveSources = [];
 for (var si = 1; si <= 12; si++) {
   twelveSources.push({ key: "src" + si, id: "id-" + si, title: "源" + si, name: "Src" + si, api: "https://s" + si + ".example.com/vod" });
 }
 var cappedSync = buildSyncnextSources(twelveSources, origin, token);
-assert(cappedSync.length === 11, "buildSyncnextSources must return AutoPrimary + 10 sources when given 12");
+assert(cappedSync.length === 12, "buildSyncnextSources must return LivingRoomCurated + AutoPrimary + 10 sources when given 12");
 
 assert(isCategoryBlocked("儿童儿歌") === false, "儿童儿歌 must not be blocked");
 assert(isCategoryBlocked("Netflix自制剧") === false, "Netflix自制剧 must not be blocked");
@@ -567,6 +570,56 @@ assert(KIDS_UNSAFE_TITLE_RE.test("瑞克和莫蒂第九季") === true, "KIDS_UNS
 assert(KIDS_UNSAFE_TITLE_RE.test("逆天邪神年番") === true, "KIDS_UNSAFE_TITLE_RE must block 逆天邪神年番");
 assert(KIDS_UNSAFE_TITLE_RE.test("布鲁伊第三季") === false, "KIDS_UNSAFE_TITLE_RE must allow 布鲁伊");
 assert(KIDS_UNSAFE_TITLE_RE.test("English Singsing_Phonics") === false, "KIDS_UNSAFE_TITLE_RE must allow English Singsing");
+
+// 10. Virtual curated Syncnext source classes, ID codec & title matching
+assert(CURATED_SYNCNEXT_CLASSES.length === 11, "Expected 11 curated Syncnext classes");
+assert(CURATED_SYNCNEXT_CLASSES[0].id === "101" && CURATED_SYNCNEXT_CLASSES[0].name === "儿童动画", "First curated class must be 儿童动画 (101)");
+var curatedNames = CURATED_SYNCNEXT_CLASSES.map(function (c) { return c.name; });
+[
+  "儿童动画",
+  "迪士尼·皮克斯",
+  "英文儿歌·拼读",
+  "今日热播",
+  "腾讯视频",
+  "芒果TV",
+  "优酷",
+  "爱奇艺",
+  "Netflix·海外",
+  "热门综艺",
+  "热门电影"
+].forEach(function (expectedName) {
+  assert(curatedNames.indexOf(expectedName) !== -1, "Missing curated class: " + expectedName);
+});
+
+var wujinSrc = { key: "wujin", api: "https://api.wujinapi.me/api.php/provide/vod" };
+var unknownSrc = { key: "custom-src", api: "https://custom.example.com/api.php/provide/vod" };
+var codecSources = [wujinSrc, unknownSrc];
+var encodedWujin = encodeCuratedVodId(wujinSrc, "43210", codecSources);
+assert(encodedWujin === "50043210", "wujin slot 5 must encode 43210 -> 50043210");
+assert(Number(encodedWujin) < 2147483647, "Encoded curated vod_id must fit in 32-bit int");
+var decodedWujin = decodeCuratedVodId(encodedWujin, codecSources);
+assert(decodedWujin.source && decodedWujin.source.key === "wujin" && decodedWujin.rawVodId === "43210", "Decoded wujin ID mismatch");
+
+var encodedUnknown = encodeCuratedVodId(unknownSrc, "987", codecSources);
+assert(Number(encodedUnknown) < 2147483647, "Encoded fallback vod_id must fit in 32-bit int");
+var decodedUnknown = decodeCuratedVodId(encodedUnknown, codecSources);
+assert(decodedUnknown.source && decodedUnknown.source.key === "custom-src" && decodedUnknown.rawVodId === "987", "Decoded fallback source ID mismatch");
+
+var matchCandidates = [
+  { vod_id: 1, vod_name: "疯狂动物城电影解说", vod_year: "2016", vod_play_url: "正片$https://cdn.example.com/commentary.m3u8" },
+  { vod_id: 2, vod_name: "疯狂动物城（无M3U8）", vod_year: "2016", vod_play_url: "正片$https://cdn.example.com/play.html" },
+  { vod_id: 3, vod_name: "疯狂动物城", vod_year: "2016", vod_play_url: "HD$https://cdn.example.com/zootopia.m3u8" },
+  { vod_id: 4, vod_name: "布鲁伊 第一季", vod_year: "2018", vod_play_url: "第1集$https://cdn.example.com/1.m3u8#第2集$https://cdn.example.com/2.m3u8" },
+  { vod_id: 5, vod_name: "瑞克和莫蒂", vod_year: "2013", vod_play_url: "第1集$https://cdn.example.com/rm.m3u8" }
+];
+var bestZootopia = pickBestMacCmsMatchForTitle(matchCandidates, "疯狂动物城", "2016", "kids");
+assert(bestZootopia && bestZootopia.vod_id === 3, "Must select exact playable M3U8 match over commentary and html links");
+var bestBluey = pickBestMacCmsMatchForTitle(matchCandidates, "布鲁伊 第三季", "", "kids");
+assert(bestBluey && bestBluey.vod_id === 4, "Must match season-stripped title");
+var blockedKidsRm = pickBestMacCmsMatchForTitle(matchCandidates, "瑞克和莫蒂", "2013", "kids");
+assert(blockedKidsRm === null, "Must reject KIDS_UNSAFE_TITLE_RE titles when kind=kids");
+var unplayableOnly = pickBestMacCmsMatchForTitle([matchCandidates[1]], "疯狂动物城", "2016", "movie");
+assert(unplayableOnly === null, "Must reject items without playable .m3u8");
 
 "ALL WORKER JS TESTS PASSED";
 """

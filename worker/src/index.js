@@ -356,13 +356,24 @@ export function isCategoryBlocked(name, regex) {
  */
 export function buildSyncnextSources(sources, workerOrigin, token = "") {
   const basePrefix = buildBasePrefix(workerOrigin, token);
+  const curatedEntry = {
+    id: "00000000-0000-4000-8000-00000000c001",
+    Top: true,
+    note: "免切源·儿童动画置顶·腾芒优爱/奈飞/综艺自动匹源去广告",
+    GEO: "Only-China",
+    Search: true,
+    title: "客厅精选（免切源·儿童/腾芒优爱/奈飞）",
+    name: "LivingRoomCurated",
+    api: `${basePrefix}/vod/curated/api.php/provide/vod/at/xml`,
+  };
+
   const autoEntry = {
     id: "00000000-0000-4000-8000-00000000a070",
-    Top: true,
+    Top: false,
     note: "自动优选+实时故障切换+去切片广告",
     GEO: "Only-China",
     Search: true,
-    title: "智能主力源（自动防断线）",
+    title: "智能主力源（备用全部片库）",
     name: "AutoPrimary",
     api: `${basePrefix}/vod/auto/api.php/provide/vod/at/xml`,
   };
@@ -378,7 +389,7 @@ export function buildSyncnextSources(sources, workerOrigin, token = "") {
     api: `${basePrefix}/vod/${encodeURIComponent(src.key)}/api.php/provide/vod/at/xml`,
   }));
 
-  return [autoEntry].concat(individual);
+  return [curatedEntry, autoEntry].concat(individual);
 }
 
 export function buildForwardManifest(workerOrigin, token = "") {
@@ -4384,7 +4395,7 @@ function pickM3u8PlayGroup(playFrom, playUrl) {
     return { flag: (froms[0] || "m3u8").trim(), urlText: urls[0] };
   }
   for (let i = 0; i < urls.length; i++) {
-    if (/\.m3u8/i.test(urls[i])) {
+    if (/\.m3u8|\/m3u8\?url=/i.test(urls[i])) {
       return { flag: (froms[i] || "m3u8").trim(), urlText: urls[i] };
     }
   }
@@ -5616,6 +5627,7 @@ async function fetchKidsKeywordSafeFallback(sources, workerOrigin, token, env, s
             regionLabel: REGION_LABELS[itemRegion] || (item.type_name || "少儿"),
             rating: extractRatingNum(item) > 0 ? extractRatingNum(item).toFixed(1) : "",
             remarks: item.vod_remarks || "",
+            _sourceKey: candidate.key,
             fromDouban: false,
           })
         );
@@ -5623,10 +5635,10 @@ async function fetchKidsKeywordSafeFallback(sources, workerOrigin, token, env, s
     }
     if (collected.length > 0) {
       const ranked = rankHotMacCmsItems(collected, sort);
-      return { items: ranked, pageCount: 1, total: ranked.length };
+      return { items: ranked, pageCount: 1, total: ranked.length, sourceKey: candidate.key };
     }
   }
-  return { items: [], pageCount: 1, total: 0 };
+  return { items: [], pageCount: 1, total: 0, sourceKey: "" };
 }
 
 async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, region, year, sort, pg, sub = "all") {
@@ -5698,6 +5710,7 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
               regionLabel: REGION_LABELS[itemRegion] || (item.type_name || "海外"),
               rating: extractRatingNum(item) > 0 ? extractRatingNum(item).toFixed(1) : "",
               remarks: item.vod_remarks || "",
+              _sourceKey: candidate.key,
               fromDouban: false,
             })
           );
@@ -5710,6 +5723,7 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
         items: rankHotMacCmsItems(collected, sort),
         pageCount: maxPageCount,
         total: maxTotal,
+        sourceKey: candidate.key,
       };
     }
   }
@@ -5718,7 +5732,550 @@ async function fetchMacCmsHotFallback(sources, workerOrigin, token, env, kind, r
     return fetchKidsKeywordSafeFallback(sources, workerOrigin, token, env, sub, sort);
   }
 
-  return { items: [], pageCount: 1, total: 0 };
+  return { items: [], pageCount: 1, total: 0, sourceKey: "" };
+}
+
+// ---------------------------------------------------------------------------
+// Syncnext Virtual Curated Source (/vod/curated/api.php/provide/vod/at/xml)
+// ---------------------------------------------------------------------------
+
+export const CURATED_SYNCNEXT_CLASSES = [
+  { id: "101", name: "儿童动画", kind: "kids", sub: "all", region: "all" },
+  { id: "102", name: "迪士尼·皮克斯", kind: "kids", sub: "disney", region: "all" },
+  { id: "103", name: "英文儿歌·拼读", kind: "kids", sub: "phonics", region: "all" },
+  { id: "104", name: "今日热播", kind: "tv", sub: "all", region: "all" },
+  { id: "105", name: "腾讯视频", kind: "cn_platform", sub: "tencent", region: "all" },
+  { id: "106", name: "芒果TV", kind: "cn_platform", sub: "mango", region: "all" },
+  { id: "107", name: "优酷", kind: "cn_platform", sub: "youku", region: "all" },
+  { id: "108", name: "爱奇艺", kind: "cn_platform", sub: "iqiyi", region: "all" },
+  { id: "109", name: "Netflix·海外", kind: "streaming", sub: "all", region: "all" },
+  { id: "110", name: "热门综艺", kind: "variety", sub: "all", region: "all" },
+  { id: "111", name: "热门电影", kind: "movie", sub: "all", region: "all" },
+];
+
+const CURATED_ID_BASE = 10000000;
+const CURATED_HOST_SLOTS = [
+  ["ikunzyapi", 1],
+  ["moduapi", 2],
+  ["apiyhzy", 3],
+  ["mdzyapi", 4],
+  ["wujinapi", 5],
+  ["ffzyapi", 6],
+  ["rycjapi", 7],
+  ["hongniuzy", 8],
+  ["maoyanapi", 9],
+  ["maotaizy", 10],
+  ["360zyzz", 11],
+  ["jyzyapi", 12],
+];
+
+export function getCuratedSourceSlot(source, sources) {
+  const hay = `${(source && source.api) || ""} ${(source && source.key) || ""}`.toLowerCase();
+  for (let i = 0; i < CURATED_HOST_SLOTS.length; i++) {
+    if (hay.indexOf(CURATED_HOST_SLOTS[i][0]) !== -1) {
+      return CURATED_HOST_SLOTS[i][1];
+    }
+  }
+  const idx =
+    Array.isArray(sources) && source
+      ? sources.findIndex((s) => s && s.key === source.key)
+      : -1;
+  const fallback = idx >= 0 ? 20 + idx : 99;
+  return Math.min(99, Math.max(20, fallback));
+}
+
+export function encodeCuratedVodId(source, rawVodId, sources) {
+  const s = String(rawVodId || "").trim();
+  if (/^\d+$/.test(s)) {
+    const numId = Number(s);
+    if (numId > 0 && numId < CURATED_ID_BASE) {
+      const slot = getCuratedSourceSlot(source, sources);
+      return String(slot * CURATED_ID_BASE + numId);
+    }
+  }
+  return s || "0";
+}
+
+export function decodeCuratedVodId(idStr, sources) {
+  const s = String(idStr || "").trim();
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    if (n >= CURATED_ID_BASE) {
+      const slot = Math.floor(n / CURATED_ID_BASE);
+      const rawVodId = String(n % CURATED_ID_BASE);
+      const list = Array.isArray(sources) ? sources : [];
+      const matched = list.find((src) => getCuratedSourceSlot(src, list) === slot) || null;
+      return { source: matched, rawVodId, slot };
+    }
+  }
+  return { source: null, rawVodId: s, slot: 0 };
+}
+
+export function hasPlayableM3u8(item) {
+  const urlStr = String((item && item.vod_play_url) || "");
+  return /https?:\/\//i.test(urlStr) && (/\.m3u8/i.test(urlStr) || /\/m3u8\?url=/i.test(urlStr));
+}
+
+function normalizeMatchTitle(str) {
+  return String(str || "")
+    .replace(/[\s：:·\-—《》()（）【】[\]!?！？,，.。'"]/g, "")
+    .toLowerCase();
+}
+
+export function pickBestMacCmsMatchForTitle(items, title, year = "", kind = "tv") {
+  if (!Array.isArray(items) || !items.length || !title) return null;
+  const targetNorm = normalizeMatchTitle(title);
+  if (!targetNorm) return null;
+  const targetBase = targetNorm.replace(/第[一二三四五六七八九十\d]+[季部]/g, "");
+
+  let bestItem = null;
+  let bestScore = -1;
+
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (!it || !hasPlayableM3u8(it)) continue;
+    if (DISCOVER_NOISE_TYPE_RE.test(it.type_name || "")) continue;
+    const rawName = String(it.vod_name || "");
+    if (/电影解说|解说/i.test(rawName)) continue;
+    if (kind === "kids" && KIDS_UNSAFE_TITLE_RE.test(rawName)) continue;
+
+    const candNorm = normalizeMatchTitle(rawName);
+    if (!candNorm) continue;
+    const candBase = candNorm.replace(/第[一二三四五六七八九十\d]+[季部]/g, "");
+
+    let score = 0;
+    if (candNorm === targetNorm) {
+      score = 100;
+    } else if (targetBase && candBase === targetBase) {
+      score = 80;
+    } else if (candNorm.indexOf(targetNorm) === 0 || (targetBase && candBase.indexOf(targetBase) === 0)) {
+      score = 60;
+    } else if (candNorm.indexOf(targetNorm) !== -1) {
+      score = 35;
+    }
+
+    if (score < 35) continue;
+
+    if (year && String(it.vod_year || "").indexOf(String(year)) !== -1) {
+      score += 20;
+    }
+    if (String(it.vod_play_url || "").indexOf("#") !== -1) {
+      score += 5;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestItem = it;
+    }
+  }
+
+  return bestItem;
+}
+
+function pickCuratedCandidateSources(sources, kind) {
+  const list = Array.isArray(sources) ? sources.slice() : [];
+  const hostRank = (s) => {
+    const hay = `${(s && s.api) || ""} ${(s && s.key) || ""}`.toLowerCase();
+    const order =
+      kind === "kids"
+        ? ["wujinapi", "moduapi", "ikunzyapi", "apiyhzy", "mdzyapi", "ffzyapi"]
+        : kind === "streaming"
+        ? ["wujinapi", "ikunzyapi", "moduapi", "ffzyapi", "apiyhzy"]
+        : ["ikunzyapi", "wujinapi", "apiyhzy", "moduapi", "mdzyapi"];
+    for (let i = 0; i < order.length; i++) {
+      if (hay.indexOf(order[i]) !== -1) return i;
+    }
+    return 99;
+  };
+  list.sort((a, b) => hostRank(a) - hostRank(b));
+  return list.slice(0, 3);
+}
+
+function buildCuratedVodItem(matched, cand, sourceObj, sources, catDef, basePrefix) {
+  const rawPic = (cand && cand.cover) || matched.vod_pic || "";
+  const proxiedPic = proxifyImageUrl(rawPic, basePrefix) || matched.vod_pic || rawPic;
+  const remarks = [
+    cand && cand.rating ? `豆瓣${cand.rating}` : "",
+    matched.vod_remarks || (cand && cand.remarks) || "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return {
+    vod_id: encodeCuratedVodId(sourceObj, matched.vod_id || matched.id, sources),
+    type_id: catDef.id,
+    type_name: catDef.name,
+    vod_name: matched.vod_name || (cand && cand.title) || "",
+    vod_pic: proxiedPic,
+    vod_remarks: remarks,
+    vod_year: matched.vod_year || (cand && cand.year) || "",
+    vod_content: matched.vod_content || matched.vod_blurb || (cand && cand.subtitle) || "",
+    vod_play_from: matched.vod_play_from || "m3u8",
+    vod_play_url: matched.vod_play_url || "",
+    vod_time: matched.vod_time || "",
+    vod_area: matched.vod_area || "",
+    vod_lang: matched.vod_lang || "",
+    vod_actor: matched.vod_actor || "",
+    vod_director: matched.vod_director || "",
+  };
+}
+
+function emitCuratedResponse(payload, wantsXml, cacheMaxAge = 900) {
+  const headers = {
+    "Cache-Control": `public, max-age=${cacheMaxAge}`,
+    "X-VOD-Source": "curated",
+  };
+  if (wantsXml) {
+    return textResponse(jsonToMacCmsXml(payload), "application/xml; charset=utf-8", 200, headers);
+  }
+  return jsonResponse(payload, 200, headers);
+}
+
+async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, activeToken, env, ctx) {
+  const blockedRegex = buildBlockedRegex(env);
+  const adFilterEnabled = String(env.ENABLE_AD_FILTER || "true").toLowerCase() !== "false";
+  const basePrefix = buildBasePrefix(workerOrigin, activeToken);
+  const classList = CURATED_SYNCNEXT_CLASSES.map((c) => ({ type_id: c.id, type_name: c.name }));
+
+  // Branch 1: Direct ID detail lookup (`ids=...`)
+  const rawIdsParam = String(query.ids || "").trim();
+  if (rawIdsParam) {
+    const requestedIds = rawIdsParam
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+
+    const decodedGroups = new Map();
+    const fallbackIds = [];
+    for (let i = 0; i < requestedIds.length; i++) {
+      const idStr = requestedIds[i];
+      const dec = decodeCuratedVodId(idStr, sources);
+      if (dec.source) {
+        if (!decodedGroups.has(dec.source.key)) {
+          decodedGroups.set(dec.source.key, { src: dec.source, pairs: [] });
+        }
+        decodedGroups.get(dec.source.key).pairs.push({ encodedId: idStr, rawVodId: dec.rawVodId });
+      } else {
+        fallbackIds.push(idStr);
+      }
+    }
+
+    const detailItems = [];
+    const groupEntries = Array.from(decodedGroups.values());
+    if (groupEntries.length > 0) {
+      const results = await Promise.all(
+        groupEntries.map(async (g) => {
+          const idsArg = g.pairs.map((p) => p.rawVodId).join(",");
+          const res = await queryUpstreamVod(g.src, ["ac=detail", `ids=${encodeURIComponent(idsArg)}`], false).catch(
+            () => null
+          );
+          return { g, res };
+        })
+      );
+      for (let i = 0; i < results.length; i++) {
+        const { g, res } = results[i];
+        if (!res || !res.ok || res.kind !== "json") continue;
+        const cleaned = filterMacCmsJson(res.data, workerOrigin, activeToken, {
+          enableAdFilter: adFilterEnabled,
+          blockedRegex,
+        });
+        const idMap = new Map(g.pairs.map((p) => [String(p.rawVodId), p.encodedId]));
+        for (const item of cleaned.list || []) {
+          const rawId = String(item.vod_id || "");
+          const encodedId = idMap.get(rawId) || encodeCuratedVodId(g.src, rawId, sources);
+          const pic = proxifyImageUrl(item.vod_pic || "", basePrefix) || item.vod_pic || "";
+          detailItems.push(Object.assign({}, item, { vod_id: encodedId, vod_pic: pic }));
+        }
+      }
+    }
+
+    if (fallbackIds.length > 0) {
+      const topFallback = sources.slice(0, 3);
+      for (let sIdx = 0; sIdx < topFallback.length; sIdx++) {
+        const src = topFallback[sIdx];
+        const res = await queryUpstreamVod(
+          src,
+          ["ac=detail", `ids=${encodeURIComponent(fallbackIds.join(","))}`],
+          false
+        ).catch(() => null);
+        if (!res || !res.ok || res.kind !== "json") continue;
+        const cleaned = filterMacCmsJson(res.data, workerOrigin, activeToken, {
+          enableAdFilter: adFilterEnabled,
+          blockedRegex,
+        });
+        if (cleaned.list && cleaned.list.length > 0) {
+          for (const item of cleaned.list) {
+            const pic = proxifyImageUrl(item.vod_pic || "", basePrefix) || item.vod_pic || "";
+            detailItems.push(Object.assign({}, item, { vod_pic: pic }));
+          }
+          break;
+        }
+      }
+    }
+
+    return emitCuratedResponse(
+      {
+        page: 1,
+        pagecount: 1,
+        limit: Math.max(10, detailItems.length),
+        total: detailItems.length,
+        class: classList,
+        list: detailItems,
+      },
+      wantsXml,
+      300
+    );
+  }
+
+  // Branch 2: Keyword search (`wd=...`)
+  const wd = String(query.wd || "").trim();
+  if (wd) {
+    const pg = Math.max(1, Math.floor(Number(query.pg || 1)));
+    const searchSources = sources.slice(0, 3);
+    const responses = await Promise.all(
+      searchSources.map((src) =>
+        queryUpstreamVod(src, ["ac=detail", `pg=${pg}`, `wd=${encodeURIComponent(wd)}`], false)
+          .then((res) => ({ src, res }))
+          .catch(() => null)
+      )
+    );
+
+    const searchItems = [];
+    const seen = new Set();
+    let maxPc = pg;
+    for (let i = 0; i < responses.length; i++) {
+      const entry = responses[i];
+      if (!entry || !entry.res || !entry.res.ok || entry.res.kind !== "json") continue;
+      maxPc = Math.max(maxPc, Number(entry.res.data.pagecount || pg));
+      const cleaned = filterMacCmsJson(entry.res.data, workerOrigin, activeToken, {
+        enableAdFilter: adFilterEnabled,
+        blockedRegex,
+      });
+      for (const item of cleaned.list || []) {
+        if (!hasPlayableM3u8(item)) continue;
+        if (DISCOVER_NOISE_TYPE_RE.test(item.type_name || "")) continue;
+        const dedupKey = `${normalizeMatchTitle(item.vod_name)}::${entry.src.key}`;
+        if (!normalizeMatchTitle(item.vod_name) || seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+        const pic = proxifyImageUrl(item.vod_pic || "", basePrefix) || item.vod_pic || "";
+        searchItems.push(
+          Object.assign({}, item, {
+            vod_id: encodeCuratedVodId(entry.src, item.vod_id, sources),
+            vod_pic: pic,
+          })
+        );
+      }
+    }
+
+    return emitCuratedResponse(
+      {
+        page: pg,
+        pagecount: searchItems.length > 0 ? Math.min(30, maxPc) : pg,
+        limit: Math.max(20, searchItems.length),
+        total: searchItems.length,
+        class: classList,
+        list: searchItems,
+      },
+      wantsXml,
+      180
+    );
+  }
+
+  // Branch 3: Category / Home Browse (`ac=list`, `ac=videolist`, `ac=detail`, or omitted)
+  const reqTid = String(query.t || "").trim();
+  const catDef =
+    CURATED_SYNCNEXT_CLASSES.find((c) => c.id === reqTid) ||
+    CURATED_SYNCNEXT_CLASSES.find((c) => c.id === "104");
+  const pg = Math.max(1, Math.floor(Number(query.pg || 1)));
+
+  const edgeCache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const cacheReq = edgeCache
+    ? new Request(
+        "https://cache.internal/vod/curated?" +
+          new URLSearchParams({
+            t: catDef.id,
+            pg: String(pg),
+            fmt: wantsXml ? "xml" : "json",
+            ad: adFilterEnabled ? "1" : "0",
+          }).toString()
+      )
+    : null;
+  if (edgeCache && cacheReq) {
+    try {
+      const cached = await edgeCache.match(cacheReq);
+      if (cached) {
+        return cached;
+      }
+    } catch (_cacheErr) {}
+  }
+
+  const storeCuratedEdgeCache = async (resp, itemCount) => {
+    if (!edgeCache || !cacheReq || !resp || resp.status !== 200 || itemCount <= 0) return;
+    const putPromise = edgeCache.put(cacheReq, resp.clone()).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(putPromise);
+    } else {
+      await putPromise;
+    }
+  };
+
+  let resolvedItems = [];
+  let pagecount = pg;
+  let total = 0;
+
+  if (catDef.kind === "kids" && catDef.sub === "phonics") {
+    const fallbackRes = await fetchMacCmsHotFallback(
+      sources,
+      workerOrigin,
+      activeToken,
+      env,
+      "kids",
+      "all",
+      "all",
+      "hot",
+      pg,
+      "phonics"
+    );
+    const rawList = Array.isArray(fallbackRes && fallbackRes.items) ? fallbackRes.items : [];
+    const seenIds = new Set();
+    for (let i = 0; i < rawList.length; i++) {
+      const it = rawList[i];
+      if (!hasPlayableM3u8(it)) continue;
+      const srcObj = sources.find((s) => s.key === it._sourceKey) || sources[0];
+      const built = buildCuratedVodItem(it, null, srcObj, sources, catDef, basePrefix);
+      if (seenIds.has(built.vod_id)) continue;
+      seenIds.add(built.vod_id);
+      resolvedItems.push(built);
+      if (resolvedItems.length >= 15) break;
+    }
+    const rawPc = Number((fallbackRes && fallbackRes.pageCount) || 0);
+    pagecount =
+      resolvedItems.length > 0
+        ? Math.min(30, Math.max(pg, rawPc || (resolvedItems.length >= 10 ? pg + 1 : pg)))
+        : pg;
+    total = Number((fallbackRes && fallbackRes.total) || resolvedItems.length);
+  } else {
+    const doubanPg = Math.floor((pg - 1) / 2) + 1;
+    const halfIdx = (pg - 1) % 2;
+    let pool = { items: [], anyBatchFull: false, fallbackContinues: false };
+    try {
+      pool = await fetchDoubanHotPool(catDef.kind, catDef.region, catDef.sub, "all", "hot", doubanPg);
+    } catch (_err) {
+      pool = { items: [], anyBatchFull: false, fallbackContinues: false };
+    }
+
+    const filtered = (pool.items || []).filter(
+      (it) => !(catDef.kind === "kids" && KIDS_UNSAFE_TITLE_RE.test(it.title || ""))
+    );
+    const candidates = filtered.slice(halfIdx * 10, halfIdx * 10 + 10);
+    const top3 = pickCuratedCandidateSources(sources, catDef.kind);
+    const resolvedByIdx = new Array(candidates.length).fill(null);
+
+    const waveCaps = [10, 10, 8];
+    for (let wIdx = 0; wIdx < top3.length; wIdx++) {
+      const src = top3[wIdx];
+      const missingIndices = [];
+      for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
+        if (!resolvedByIdx[cIdx]) missingIndices.push(cIdx);
+      }
+      if (!missingIndices.length) break;
+
+      const waveIndices = missingIndices.slice(0, waveCaps[wIdx] || 8);
+      const waveResponses = await Promise.all(
+        waveIndices.map((cIdx) =>
+          queryUpstreamVod(
+            src,
+            ["ac=detail", "pg=1", `wd=${encodeURIComponent(candidates[cIdx].title)}`],
+            false
+          )
+            .then((res) => ({ cIdx, res }))
+            .catch(() => ({ cIdx, res: null }))
+        )
+      );
+
+      for (let rIdx = 0; rIdx < waveResponses.length; rIdx++) {
+        const { cIdx, res } = waveResponses[rIdx];
+        if (!res || !res.ok || res.kind !== "json") continue;
+        const cleaned = filterMacCmsJson(res.data, workerOrigin, activeToken, {
+          enableAdFilter: adFilterEnabled,
+          blockedRegex,
+        });
+        const cand = candidates[cIdx];
+        const matched = pickBestMacCmsMatchForTitle(
+          cleaned.list || [],
+          cand.title,
+          cand.year,
+          catDef.kind
+        );
+        if (matched) {
+          resolvedByIdx[cIdx] = buildCuratedVodItem(matched, cand, src, sources, catDef, basePrefix);
+        }
+      }
+    }
+
+    const seenResolvedIds = new Set();
+    for (let i = 0; i < resolvedByIdx.length; i++) {
+      const item = resolvedByIdx[i];
+      if (!item || seenResolvedIds.has(item.vod_id)) continue;
+      seenResolvedIds.add(item.vod_id);
+      resolvedItems.push(item);
+    }
+
+    if (resolvedItems.length > 0) {
+      const hasNextHalf = halfIdx === 0 && filtered.length > 10;
+      const hasMore =
+        pg < 30 &&
+        (hasNextHalf || pool.anyBatchFull || pool.fallbackContinues);
+      pagecount = hasMore ? pg + 1 : pg;
+      total = hasMore ? pagecount * 10 : (pg - 1) * 10 + resolvedItems.length;
+    } else {
+      const fallbackRes = await fetchMacCmsHotFallback(
+        sources,
+        workerOrigin,
+        activeToken,
+        env,
+        catDef.kind,
+        catDef.region,
+        "all",
+        "hot",
+        pg,
+        catDef.sub
+      );
+      const rawList = Array.isArray(fallbackRes && fallbackRes.items) ? fallbackRes.items : [];
+      for (let i = 0; i < rawList.length; i++) {
+        const it = rawList[i];
+        if (!hasPlayableM3u8(it)) continue;
+        const srcObj = sources.find((s) => s.key === it._sourceKey) || sources[0];
+        const built = buildCuratedVodItem(it, null, srcObj, sources, catDef, basePrefix);
+        if (seenResolvedIds.has(built.vod_id)) continue;
+        seenResolvedIds.add(built.vod_id);
+        resolvedItems.push(built);
+        if (resolvedItems.length >= 15) break;
+      }
+      const rawPc = Number((fallbackRes && fallbackRes.pageCount) || 0);
+      pagecount =
+        resolvedItems.length > 0
+          ? Math.min(30, Math.max(pg, rawPc || (resolvedItems.length >= 10 ? pg + 1 : pg)))
+          : pg;
+      total = Number((fallbackRes && fallbackRes.total) || resolvedItems.length);
+    }
+  }
+
+  const resp = emitCuratedResponse(
+    {
+      page: pg,
+      pagecount,
+      limit: 10,
+      total,
+      class: classList,
+      list: resolvedItems,
+    },
+    wantsXml,
+    900
+  );
+  await storeCuratedEdgeCache(resp, resolvedItems.length);
+  return resp;
 }
 
 // ---------------------------------------------------------------------------
@@ -5795,6 +6352,7 @@ export default {
           "/syncnext/sources.json",
           "/forward/widgets.fwd",
           "/forward/vod-widget.js",
+          "/vod/curated/api.php/provide/vod/at/xml",
           "/vod/auto/api.php/provide/vod/at/xml",
           "/vod/<sourceKey>/api.php/provide/vod/at/xml",
           "/m3u8?url=<encoded>",
@@ -6164,6 +6722,18 @@ export default {
       const sourceKey = decodeURIComponent(vodMatch[1]);
       const suffixPath = vodMatch[2];
       const wantsXml = /\/at\/xml\/?$/i.test(suffixPath);
+
+      if (sourceKey === "curated") {
+        return await handleCuratedVodRequest(
+          query,
+          wantsXml,
+          sources,
+          workerOrigin,
+          activeToken,
+          env,
+          ctx
+        );
+      }
 
       const candidateSources =
         sourceKey === "auto"
