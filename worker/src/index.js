@@ -1714,68 +1714,108 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 90;
-    background: rgba(0, 0, 0, 0.84);
-    backdrop-filter: blur(8px);
+    z-index: 95;
+    background: #0b0b0b;
     display: none;
-    align-items: flex-start;
-    justify-content: center;
+    flex-direction: column;
     overflow-y: auto;
-    padding: 26px 16px 48px;
+    -webkit-overflow-scrolling: touch;
   }
   .modal-backdrop.open { display: flex; }
-  .modal-box {
-    width: 100%;
-    max-width: 1020px;
-    background: var(--surface);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.85);
-  }
-  .modal-head {
+  .theater-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 58px;
+    padding: 0 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 16px;
+    background: rgba(11, 11, 11, 0.88);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+  }
+  .theater-topbar-left {
+    display: flex;
+    align-items: center;
     gap: 12px;
-    padding: 14px 20px;
-    background: #141414;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    min-width: 0;
+    flex: 1;
+  }
+  .theater-back-btn {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #f3f3f3;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.16s ease, border-color 0.16s ease;
+    flex-shrink: 0;
+  }
+  .theater-back-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #ffffff;
   }
   .modal-title {
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 700;
+    color: #ffffff;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .modal-head-actions {
+  .theater-ep-pill {
+    font-size: 12px;
+    font-weight: 600;
+    color: #e5e5e5;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 3px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .theater-topbar-right {
     display: flex;
     align-items: center;
     gap: 10px;
     flex-shrink: 0;
   }
-  .nf-close-circle {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    border: 0;
-    background: var(--surface-2);
-    color: #ffffff;
-    font-size: 17px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+  .theater-shell {
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 20px 28px 56px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 24px;
+    align-items: start;
   }
-  .nf-close-circle:hover { background: var(--surface-3); }
+  .theater-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
   .video-stage {
     position: relative;
     background: #000000;
     aspect-ratio: 16 / 9;
+    max-height: 76vh;
     width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
   }
   .video-stage video {
     width: 100%;
@@ -1783,48 +1823,28 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     display: block;
     background: #000000;
   }
-  .player-helper {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 20px;
-    background: #101010;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    font-size: 12.5px;
-    color: var(--muted);
-  }
-  .player-helper.warn {
-    color: #fca5a5;
-    background: rgba(229, 9, 20, 0.14);
-  }
-  .modal-body { padding: 18px 20px 24px; }
-  .ep-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-    max-height: 220px;
-    overflow-y: auto;
-  }
-  .ep-btn {
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: var(--surface-2);
-    color: #e5e5e5;
-    border-radius: 4px;
-    padding: 6px 13px;
-    font-size: 12.5px;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all 0.14s ease;
-  }
-  .ep-btn:hover { border-color: rgba(255, 255, 255, 0.48); color: #ffffff; }
-  .ep-btn.active {
-    background: var(--nf-red);
+  .skip-intro-overlay {
+    position: absolute;
+    right: 20px;
+    bottom: 68px;
+    z-index: 10;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    background: rgba(16, 16, 16, 0.82);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     color: #ffffff;
-    border-color: var(--nf-red);
+    font-size: 13px;
     font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    transition: transform 0.14s ease, background 0.14s ease;
+  }
+  .skip-intro-overlay:hover {
+    background: #ffffff;
+    color: #141414;
+    transform: translateY(-1px);
   }
   .player-controls-bar {
     display: flex;
@@ -1832,9 +1852,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     align-items: center;
     justify-content: space-between;
     gap: 8px 12px;
-    padding: 9px 20px;
-    background: #181818;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 2px 2px 4px;
   }
   .player-ctrl-group {
     display: flex;
@@ -1842,52 +1860,211 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     align-items: center;
     gap: 6px;
   }
-  .player-ctrl-btn {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: #222222;
-    color: #e5e5e5;
-    border-radius: 4px;
-    padding: 4px 9px;
+  .player-ctrl-btn, .player-util-btn {
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.06);
+    color: #d4d4d4;
+    border-radius: 999px;
+    padding: 5px 12px;
     font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
-    transition: all 0.14s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    transition: background 0.15s ease, color 0.15s ease;
   }
-  .player-ctrl-btn:hover {
-    background: #303030;
-    border-color: rgba(255, 255, 255, 0.45);
+  .player-ctrl-btn:hover, .player-util-btn:hover {
+    background: rgba(255, 255, 255, 0.15);
     color: #ffffff;
   }
   .player-rate-select {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: #222222;
-    color: #e5e5e5;
-    border-radius: 4px;
-    padding: 4px 8px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.06);
+    color: #d4d4d4;
+    border-radius: 999px;
+    padding: 5px 10px;
     font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
+  }
+  .player-rate-select:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
   }
   .buffer-badge {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     font-size: 12px;
-    padding: 3px 9px;
+    font-weight: 500;
+    padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #d4d4d4;
+    background: rgba(255, 255, 255, 0.07);
+    color: #c8c8c8;
     white-space: nowrap;
   }
-  .buffer-badge.ready {
-    background: rgba(34, 197, 94, 0.16);
-    color: #4ade80;
-    border: 1px solid rgba(34, 197, 94, 0.35);
+  .buffer-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #9ca3af;
+    flex-shrink: 0;
   }
+  .buffer-badge.ready {
+    background: rgba(34, 197, 94, 0.14);
+    color: #4ade80;
+  }
+  .buffer-badge.ready .buffer-dot {
+    background: #22c55e;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+  }
+  .player-helper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 12.5px;
+    color: #d4d4d4;
+  }
+  .player-helper.warn {
+    color: #fca5a5;
+    background: rgba(229, 9, 20, 0.15);
+    border: 1px solid rgba(229, 9, 20, 0.3);
+  }
+  .theater-info-card {
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .theater-info-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+  .theater-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .theater-meta-chip {
+    font-size: 12px;
+    color: #cccccc;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 3px 9px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .theater-score-chip {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--match-green);
+    background: rgba(70, 211, 105, 0.12);
+    padding: 3px 9px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .theater-cast-line {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
   }
   .vod-desc {
-    margin-top: 16px;
-    font-size: 13px;
-    line-height: 1.65;
+    margin: 0;
+    max-width: 82ch;
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: #b8b8b8;
+  }
+  .theater-sidebar {
+    background: #141414;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 16px;
+    position: sticky;
+    top: 74px;
+    max-height: calc(100vh - 96px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .theater-sidebar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .theater-sidebar-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .theater-count-badge {
+    font-size: 12px;
     color: var(--muted);
+    background: rgba(255, 255, 255, 0.07);
+    padding: 2px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .theater-source-select {
+    width: 100%;
+    max-width: none;
+    background: #1e1e1e;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  .theater-version-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 92px;
+    overflow-y: auto;
+  }
+  .ep-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+    padding-right: 2px;
+  }
+  .ep-grid.ep-grid-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ep-btn {
+    min-height: 38px;
+    border: 1px solid transparent;
+    background: #202020;
+    color: #dcdcdc;
+    border-radius: 6px;
+    padding: 7px 8px;
+    font-size: 12.5px;
+    text-align: center;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: all 0.14s ease;
+  }
+  .ep-btn:hover {
+    background: #2d2d2d;
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+  }
+  .ep-btn.active {
+    background: var(--nf-red);
+    color: #ffffff;
+    border-color: var(--nf-red);
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);
   }
   .hidden { display: none !important; }
 
@@ -1920,7 +2097,45 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     .nf-top10-num { font-size: 76px; width: 54px; }
     .nf-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 8px; }
     .nf-paddle { display: none; }
-    .modal-backdrop { padding: 10px 8px 32px; }
+  }
+
+  @media (max-width: 1080px) {
+    .theater-shell {
+      grid-template-columns: 1fr;
+      padding: 16px 20px 44px;
+      gap: 18px;
+    }
+    .theater-sidebar {
+      position: static;
+      max-height: none;
+    }
+    .ep-grid {
+      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+      max-height: 260px;
+    }
+    .ep-grid.ep-grid-wide {
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+  }
+
+  @media (max-width: 768px) {
+    .theater-topbar { padding: 0 12px; height: 50px; }
+    .theater-back-btn { padding: 5px 11px; font-size: 12.5px; }
+    .modal-title { font-size: 14.5px; }
+    .theater-shell { padding: 0 0 40px; gap: 14px; }
+    .video-stage { border-radius: 0; max-height: none; }
+    .player-controls-bar {
+      padding: 4px 12px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .player-controls-bar::-webkit-scrollbar { display: none; }
+    .player-ctrl-group { flex-wrap: nowrap; flex-shrink: 0; }
+    .theater-info-card { padding: 4px 14px 0; }
+    .theater-info-title { font-size: 20px; }
+    .theater-sidebar { margin: 0 12px; padding: 14px; }
+    .skip-intro-overlay { right: 12px; bottom: 54px; font-size: 12px; padding: 6px 12px; }
   }
 </style>
 </head>
@@ -2079,51 +2294,69 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 </main>
 
 <div class="modal-backdrop" id="playerModal">
-  <div class="modal-box">
-    <div class="modal-head">
+  <header class="theater-topbar">
+    <div class="theater-topbar-left">
+      <button class="theater-back-btn" id="closeModalBtn" type="button" aria-label="返回">&larr; 返回</button>
       <div class="modal-title" id="modalTitle">正在加载...</div>
-      <div class="modal-head-actions">
-        <select class="nf-select nf-source-select" id="modalSourceSelect" title="切换当前剧集采集源" style="max-width:170px;"></select>
-        <button class="nf-close-circle" id="closeModalBtn" type="button" aria-label="关闭">&times;</button>
-      </div>
+      <span class="theater-ep-pill hidden" id="modalEpPill"></span>
     </div>
-    <div class="video-stage">
-      <video id="videoEl" controls playsinline autoplay preload="auto" x-webkit-airplay="allow"></video>
+    <div class="theater-topbar-right">
+      <span id="bufferStatusBadge" class="buffer-badge"><span class="buffer-dot"></span>缓冲中</span>
     </div>
-    <div class="player-controls-bar" id="playerControlsBar">
-      <div class="player-ctrl-group">
-        <button class="player-ctrl-btn" type="button" data-seek="-15">-15秒</button>
-        <button class="player-ctrl-btn" type="button" data-seek="15">+15秒</button>
-        <button class="player-ctrl-btn" type="button" data-seek="30">+30秒</button>
-        <button class="player-ctrl-btn" type="button" data-seek="90">跳片头 +90秒</button>
-        <select class="player-rate-select" id="playbackRateSelect" title="播放倍速">
-          <option value="1">1.0x</option>
-          <option value="1.25">1.25x</option>
-          <option value="1.5">1.5x</option>
-          <option value="2">2.0x</option>
-        </select>
+  </header>
+
+  <div class="theater-shell">
+    <div class="theater-main">
+      <div class="video-stage">
+        <video id="videoEl" controls playsinline autoplay preload="auto" x-webkit-airplay="allow"></video>
+        <button class="skip-intro-overlay hidden" id="skipIntroOverlayBtn" type="button">跳过片头 &rarr;</button>
       </div>
-      <div class="player-ctrl-group">
-        <span id="bufferStatusBadge" class="buffer-badge">缓冲检测中...</span>
-        <button class="btn-ghost" id="togglePlayerModeBtn" type="button" style="padding:4px 10px;font-size:12px;">大缓存模式</button>
+
+      <div class="player-controls-bar" id="playerControlsBar">
+        <div class="player-ctrl-group">
+          <button class="player-ctrl-btn" type="button" data-seek="-15">-15s</button>
+          <button class="player-ctrl-btn" type="button" data-seek="15">+15s</button>
+          <button class="player-ctrl-btn" type="button" data-seek="30">+30s</button>
+          <button class="player-ctrl-btn" type="button" data-seek="90">跳片头</button>
+          <button class="player-ctrl-btn hidden" id="nextEpBtn" type="button">下一集 &rsaquo;</button>
+          <select class="player-rate-select" id="playbackRateSelect" title="播放倍速">
+            <option value="1">1.0x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2.0x</option>
+          </select>
+        </div>
+        <div class="player-ctrl-group">
+          <button class="player-util-btn" id="togglePlayerModeBtn" type="button">大缓存</button>
+          <a class="player-util-btn" id="openIinaStreamBtn" href="#">IINA</a>
+          <button class="player-util-btn" id="copyStreamBtn" type="button">复制链接</button>
+        </div>
       </div>
+
+      <div class="player-helper hidden" id="playerHelper">
+        <span id="playerHintText"></span>
+      </div>
+
+      <section class="theater-info-card">
+        <h1 class="theater-info-title" id="theaterInfoTitle"></h1>
+        <div class="theater-meta-row" id="theaterMetaRow"></div>
+        <div class="theater-cast-line hidden" id="theaterCastLine"></div>
+        <p class="vod-desc" id="vodDesc"></p>
+      </section>
     </div>
-    <div class="player-helper" id="playerHelper">
-      <span id="playerHintText">推荐使用 Mac / iPad / iPhone 原生 Safari 观看（支持画中画与隔空投送 AirPlay）。</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn-ghost" id="copyStreamBtn" type="button" style="padding:4px 10px;font-size:12px;">复制当前播放地址</button>
-        <a class="btn-ghost" id="openIinaStreamBtn" href="#" style="padding:4px 10px;font-size:12px;">用 IINA 打开</a>
+
+    <aside class="theater-sidebar">
+      <div class="theater-sidebar-head">
+        <span class="theater-sidebar-title" id="episodeHeader">选集</span>
+        <span class="theater-count-badge" id="episodeCountBadge"></span>
       </div>
-    </div>
-    <div class="modal-body">
-      <div id="versionSection" class="hidden" style="margin-bottom:14px;">
-        <div style="font-size:13px;color:var(--muted);">版本 / 配音 / 季数切换</div>
-        <div class="ep-grid" id="versionGrid" style="max-height:96px;"></div>
+      <select class="nf-select theater-source-select" id="modalSourceSelect" title="切换当前剧集采集源"></select>
+      <div id="versionSection" class="hidden">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">版本 / 配音 / 季数切换</div>
+        <div class="theater-version-wrap" id="versionGrid"></div>
       </div>
-      <div style="font-size:13px;color:var(--muted);" id="episodeHeader">选集</div>
       <div class="ep-grid" id="episodeGrid"></div>
-      <div class="vod-desc" id="vodDesc"></div>
-    </div>
+    </aside>
   </div>
 </div>
 
@@ -2189,6 +2422,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     lastProgressTime: -1,
     prewarmTimer: null,
     prewarmedUrls: {},
+    helperTimer: null,
+    skipIntroDismissed: false,
     isCurrentLive: false,
     currentStreamUrl: "",
     currentVodItem: null,
@@ -2985,9 +3220,22 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   async function resolveAndPlayTitle(title, year, preferredKey, fallbackCover) {
     state.currentSearchTitle = title;
     state.currentVersions = [];
+    document.body.style.overflow = "hidden";
     if (byId("versionSection")) byId("versionSection").classList.add("hidden");
-    byId("modalTitle").textContent = title + "（正在匹配可播片源...）";
-    byId("episodeHeader").textContent = "正在检索可用集数...";
+    byId("modalTitle").textContent = title;
+    if (byId("modalEpPill")) {
+      byId("modalEpPill").textContent = "";
+      byId("modalEpPill").classList.add("hidden");
+    }
+    if (byId("theaterInfoTitle")) byId("theaterInfoTitle").textContent = title;
+    if (byId("theaterMetaRow")) byId("theaterMetaRow").innerHTML = "";
+    if (byId("theaterCastLine")) {
+      byId("theaterCastLine").textContent = "";
+      byId("theaterCastLine").classList.add("hidden");
+    }
+    if (byId("episodeCountBadge")) byId("episodeCountBadge").textContent = "";
+    if (byId("nextEpBtn")) byId("nextEpBtn").classList.add("hidden");
+    byId("episodeHeader").textContent = "选集";
     byId("episodeGrid").innerHTML = "";
     byId("vodDesc").textContent = "";
     byId("playerModal").classList.add("open");
@@ -3091,8 +3339,28 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
 
   function resetPlayerHelper(isWarn, text) {
     var helper = byId("playerHelper");
-    helper.className = isWarn ? "player-helper warn" : "player-helper";
-    byId("playerHintText").textContent = text;
+    var hintEl = byId("playerHintText");
+    if (!helper || !hintEl) return;
+    if (state.helperTimer) {
+      clearTimeout(state.helperTimer);
+      state.helperTimer = null;
+    }
+    if (!text) {
+      hintEl.textContent = "";
+      helper.className = "player-helper hidden";
+      return;
+    }
+    hintEl.textContent = text;
+    if (isWarn) {
+      helper.className = "player-helper warn";
+    } else {
+      helper.className = "player-helper";
+      state.helperTimer = setTimeout(function () {
+        if (!helper.classList.contains("warn")) {
+          helper.className = "player-helper hidden";
+        }
+      }, 2600);
+    }
   }
 
   function clearStallWatchdog() {
@@ -3112,16 +3380,20 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       clearTimeout(state.prewarmTimer);
       state.prewarmTimer = null;
     }
+    if (state.helperTimer) {
+      clearTimeout(state.helperTimer);
+      state.helperTimer = null;
+    }
   }
 
   function updateModeToggleUi() {
     var btn = byId("togglePlayerModeBtn");
     if (!btn) return;
     if (state.activeEngine === "native" || (!state.activeEngine && state.playerMode === "native")) {
-      btn.textContent = "原生 AirPlay";
+      btn.textContent = "AirPlay";
       btn.title = "当前为 Safari 原生播放（支持 AirPlay），点击切换大缓存快进模式";
     } else {
-      btn.textContent = "大缓存模式";
+      btn.textContent = "大缓存";
       btn.title = "当前为深度内存预缓存模式，点击切换 Safari 原生 AirPlay";
     }
   }
@@ -3132,7 +3404,8 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     if (!badge || !video) return;
     if (!state.activeEngine) {
       badge.className = "buffer-badge";
-      badge.textContent = "缓冲检测中...";
+      badge.innerHTML = '<span class="buffer-dot"></span>缓冲中';
+      badge.title = "缓冲检测中...";
       return;
     }
     var buf = video.buffered;
@@ -3148,14 +3421,33 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     }
     if (aheadSec >= 30) {
       badge.className = "buffer-badge ready";
-      badge.textContent = "已预缓存 +" + aheadSec + "秒（区间内快进秒开）";
+      badge.innerHTML = '<span class="buffer-dot"></span>+' + aheadSec + "s";
+      badge.title = "已预缓存 " + aheadSec + " 秒，区间内快进秒开";
     } else if (aheadSec > 0) {
       badge.className = "buffer-badge";
-      badge.textContent = "正在预缓存 +" + aheadSec + "秒...";
+      badge.innerHTML = '<span class="buffer-dot"></span>+' + aheadSec + "s";
+      badge.title = "正在预缓存中（+" + aheadSec + "秒）";
     } else {
       badge.className = "buffer-badge";
-      badge.textContent = "缓冲加载中...";
+      badge.innerHTML = '<span class="buffer-dot"></span>缓冲中';
+      badge.title = "正在加载视频分片...";
     }
+  }
+
+  function updateSkipIntroVisibility() {
+    var btn = byId("skipIntroOverlayBtn");
+    var v = byId("videoEl");
+    if (!btn || !v) return;
+    var t = Number(v.currentTime || 0);
+    var show = !state.isCurrentLive && Boolean(state.currentVodItem) && !state.skipIntroDismissed && t >= 4 && t <= 120;
+    btn.classList.toggle("hidden", !show);
+  }
+
+  function updateNextEpButton() {
+    var btn = byId("nextEpBtn");
+    if (!btn) return;
+    var hasNext = Boolean(state.currentVodItem) && (state.currentEpisodeIdx + 1 < state.currentEpisodes.length);
+    btn.classList.toggle("hidden", !hasNext);
   }
 
   function startBufferMonitor() {
@@ -3223,13 +3515,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     state.activeEngine = "native";
     updateModeToggleUi();
     startBufferMonitor();
-    resetPlayerHelper(
-      false,
-      hintText ||
-        (IS_MOBILE
-          ? "iPhone / iPad 原生播放中，支持全屏、画中画与隔空投送 AirPlay。"
-          : "Safari 原生 HLS 播放中（支持画中画与隔空投送 AirPlay，可随时切大缓存模式）。")
-    );
+    resetPlayerHelper(false, hintText || "");
     var onMeta = function () {
       video.removeEventListener("loadedmetadata", onMeta);
       if (resumeAt > 1) {
@@ -3336,12 +3622,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         }
         try { video.playbackRate = getSelectedRate(); } catch (e2) {}
         video.play().catch(function () {});
-        resetPlayerHelper(
-          false,
-          canNative
-            ? "大缓存播放引擎已就绪（进度条预缓冲后快进秒开；如需 AirPlay 可点右上角「大缓存模式」切换）。"
-            : "大缓存播放引擎已就绪（已自动预加载后续视频分片，快进更流畅）。"
-        );
+        resetPlayerHelper(false, "");
       });
       hls.on(HlsLib.Events.ERROR, function (_ev, data) {
         if (mySeq !== state.playSeq) return;
@@ -3387,33 +3668,90 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   function renderEpisodeGrid() {
     var grid = byId("episodeGrid");
     grid.innerHTML = "";
+    var useWide = state.currentEpisodes.some(function (ep) {
+      return String(ep.name || "").length > 7;
+    });
+    grid.classList.toggle("ep-grid-wide", useWide);
     state.currentEpisodes.forEach(function (ep, idx) {
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "ep-btn" + (idx === state.currentEpisodeIdx ? " active" : "");
       btn.textContent = ep.name;
+      btn.title = ep.name;
       btn.addEventListener("click", function () {
         selectEpisode(idx);
       });
       grid.appendChild(btn);
     });
+    updateNextEpButton();
   }
 
   function selectEpisode(idx) {
     if (!state.currentEpisodes.length) return;
     var safeIdx = Math.max(0, Math.min(idx, state.currentEpisodes.length - 1));
     state.currentEpisodeIdx = safeIdx;
+    state.skipIntroDismissed = false;
+    updateSkipIntroVisibility();
     var ep = state.currentEpisodes[safeIdx];
     renderEpisodeGrid();
+    var activeBtn = byId("episodeGrid").querySelector(".ep-btn.active");
+    if (activeBtn && activeBtn.scrollIntoView) {
+      try { activeBtn.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+    }
+    var pill = byId("modalEpPill");
     if (state.currentVodItem) {
+      if (pill) {
+        pill.textContent = ep.name;
+        pill.classList.remove("hidden");
+      }
       saveHistoryItem(state.currentVodItem, ep.name, safeIdx);
-      playStreamUrl(ep.url, state.currentVodItem.vod_name + " · " + ep.name);
+      playStreamUrl(ep.url, state.currentVodItem.vod_name || ep.name);
     } else {
-      playStreamUrl(ep.url, ep.name);
+      var chTitle = (byId("theaterInfoTitle") && byId("theaterInfoTitle").textContent) || ep.name;
+      if (pill) {
+        pill.textContent = ep.name;
+        pill.classList.remove("hidden");
+      }
+      if (byId("vodDesc")) byId("vodDesc").textContent = "当前播放地址：" + ep.url;
+      playStreamUrl(ep.url, chTitle, { isLive: true });
+    }
+  }
+
+  function renderTheaterInfo(item) {
+    var titleEl = byId("theaterInfoTitle");
+    var metaEl = byId("theaterMetaRow");
+    var castEl = byId("theaterCastLine");
+    if (titleEl) titleEl.textContent = item.vod_name || "";
+    if (metaEl) {
+      metaEl.innerHTML = "";
+      var score = Number(item.vod_douban_score || item.vod_score || 0);
+      if (score > 0) {
+        var sc = document.createElement("span");
+        sc.className = "theater-score-chip";
+        sc.textContent = "豆瓣 " + score.toFixed(1);
+        metaEl.appendChild(sc);
+      }
+      [item.vod_year, item.vod_area, item.vod_remarks || item.type_name].forEach(function (val) {
+        var txt = String(val || "").trim();
+        if (!txt || txt === "0") return;
+        var chip = document.createElement("span");
+        chip.className = "theater-meta-chip";
+        chip.textContent = txt;
+        metaEl.appendChild(chip);
+      });
+    }
+    if (castEl) {
+      var parts = [];
+      if (item.vod_director) parts.push("导演：" + item.vod_director);
+      if (item.vod_actor) parts.push("主演：" + item.vod_actor);
+      var castTxt = parts.join(" · ");
+      castEl.textContent = castTxt;
+      castEl.classList.toggle("hidden", !castTxt);
     }
   }
 
   function openVodModal(item, startIdx, preserveVersions) {
+    document.body.style.overflow = "hidden";
     state.currentVodItem = item;
     state.currentSearchTitle = item.vod_name || "";
     if (!preserveVersions) {
@@ -3424,15 +3762,24 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       byId("modalSourceSelect").style.display = "";
     }
     state.currentEpisodes = extractEpisodes(item);
-    byId("episodeHeader").textContent = "选集（共 " + state.currentEpisodes.length + " 集）";
+    byId("episodeHeader").textContent = "选集";
+    if (byId("episodeCountBadge")) {
+      byId("episodeCountBadge").textContent = state.currentEpisodes.length + " 集";
+    }
+    renderTheaterInfo(item);
     var rawDesc = String(item.vod_content || item.vod_blurb || "").replace(/<[^>]+>/g, " ").trim();
     byId("vodDesc").textContent = rawDesc || "暂无简介";
     byId("playerModal").classList.add("open");
 
     if (!state.currentEpisodes.length) {
       byId("modalTitle").textContent = item.vod_name || "未找到 M3U8 播放地址";
+      if (byId("modalEpPill")) {
+        byId("modalEpPill").textContent = "";
+        byId("modalEpPill").classList.add("hidden");
+      }
       byId("episodeGrid").innerHTML = "";
-      resetPlayerHelper(true, "当前片源未包含可直连的 .m3u8 地址，可关闭后切换右上角备用源搜索。");
+      updateNextEpButton();
+      resetPlayerHelper(true, "当前片源未包含可直连的 .m3u8 地址，可切换右侧采集线路试试。");
       return;
     }
     selectEpisode(startIdx || 0);
@@ -3443,7 +3790,11 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     clearPlaybackTimers();
     state.activeEngine = "";
     state.currentStreamUrl = "";
+    state.skipIntroDismissed = false;
+    document.body.style.overflow = "";
     updateBufferBadge();
+    if (byId("skipIntroOverlayBtn")) byId("skipIntroOverlayBtn").classList.add("hidden");
+    resetPlayerHelper(false, "");
     byId("playerModal").classList.remove("open");
     var video = byId("videoEl");
     if (state.hlsInstance) {
@@ -3550,18 +3901,34 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
           playBtn.className = "line-btn";
           playBtn.textContent = "播放线路 " + (idx + 1);
           playBtn.addEventListener("click", function () {
+            document.body.style.overflow = "hidden";
             state.currentVodItem = null;
             state.currentSearchTitle = "";
             state.currentVersions = [];
             renderVersionGrid();
             if (byId("modalSourceSelect")) byId("modalSourceSelect").style.display = "none";
-            state.currentEpisodes = [{ name: ch.title + "（线路 " + (idx + 1) + "）", url: u }];
-            state.currentEpisodeIdx = 0;
-            byId("episodeHeader").textContent = "备用线路";
-            byId("vodDesc").textContent = "直播地址：" + u;
+            state.currentEpisodes = ch.urls.map(function (lineUrl, lIdx) {
+              return { name: "线路 " + (lIdx + 1), url: lineUrl };
+            });
+            state.currentEpisodeIdx = idx;
+            byId("episodeHeader").textContent = "直播线路";
+            if (byId("episodeCountBadge")) byId("episodeCountBadge").textContent = ch.urls.length + " 条";
+            if (byId("theaterInfoTitle")) byId("theaterInfoTitle").textContent = ch.title;
+            if (byId("theaterMetaRow")) {
+              byId("theaterMetaRow").innerHTML = '<span class="theater-meta-chip">电视直播</span><span class="theater-meta-chip">共 ' + ch.urls.length + ' 条线路</span>';
+            }
+            if (byId("theaterCastLine")) {
+              byId("theaterCastLine").textContent = "";
+              byId("theaterCastLine").classList.add("hidden");
+            }
+            if (byId("modalEpPill")) {
+              byId("modalEpPill").textContent = "线路 " + (idx + 1);
+              byId("modalEpPill").classList.remove("hidden");
+            }
+            byId("vodDesc").textContent = "当前播放地址：" + u;
             renderEpisodeGrid();
             byId("playerModal").classList.add("open");
-            playStreamUrl(u, ch.title + " · 线路 " + (idx + 1));
+            playStreamUrl(u, ch.title, { isLive: true });
           });
           linesDiv.appendChild(playBtn);
         });
@@ -3739,9 +4106,20 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     if (state.hasMore || state.pg < state.pageCount) { state.pg += 1; loadBrowseGrid(); window.scrollTo(0, 0); }
   });
   byId("closeModalBtn").addEventListener("click", closeModal);
-  byId("playerModal").addEventListener("click", function (e) {
-    if (e.target === byId("playerModal")) closeModal();
-  });
+  if (byId("skipIntroOverlayBtn")) {
+    byId("skipIntroOverlayBtn").addEventListener("click", function () {
+      state.skipIntroDismissed = true;
+      updateSkipIntroVisibility();
+      jumpVideoBy(90);
+    });
+  }
+  if (byId("nextEpBtn")) {
+    byId("nextEpBtn").addEventListener("click", function () {
+      if (state.currentVodItem && state.currentEpisodeIdx + 1 < state.currentEpisodes.length) {
+        selectEpisode(state.currentEpisodeIdx + 1);
+      }
+    });
+  }
   function jumpVideoBy(deltaSec) {
     var v = byId("videoEl");
     if (!v || !state.currentStreamUrl) return;
@@ -3834,10 +4212,16 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     clearStallWatchdog();
     state.stallRecoverCount = 0;
     updateBufferBadge();
+    updateSkipIntroVisibility();
     scheduleNextEpisodePrewarm();
+    var helper = byId("playerHelper");
+    if (helper && !helper.classList.contains("warn")) {
+      resetPlayerHelper(false, "");
+    }
   });
   videoEl.addEventListener("timeupdate", function () {
     var cur = Number(videoEl.currentTime || 0);
+    updateSkipIntroVisibility();
     if (Math.abs(cur - state.lastProgressTime) > 0.05) {
       state.lastProgressTime = cur;
       clearStallWatchdog();

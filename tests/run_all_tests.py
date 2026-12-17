@@ -351,7 +351,15 @@ assert(
   webHtml.indexOf("腾讯视频热播") !== -1 &&
   webHtml.indexOf("芒果TV热播") !== -1 &&
   webHtml.indexOf("优酷热播") !== -1 &&
-  webHtml.indexOf("爱奇艺热播") !== -1,
+  webHtml.indexOf("爱奇艺热播") !== -1 &&
+  webHtml.indexOf("theater-shell") !== -1 &&
+  webHtml.indexOf("theater-topbar") !== -1 &&
+  webHtml.indexOf("theater-sidebar") !== -1 &&
+  webHtml.indexOf("skipIntroOverlayBtn") !== -1 &&
+  webHtml.indexOf("nextEpBtn") !== -1 &&
+  webHtml.indexOf("theaterInfoTitle") !== -1 &&
+  webHtml.indexOf("theaterMetaRow") !== -1 &&
+  webHtml.indexOf("ep-grid-wide") !== -1,
   "Web player missing Netflix UI / library / kids / streaming / version switcher / mobile PWA controls"
 );
 var scriptOpen = webHtml.indexOf("<script>");
