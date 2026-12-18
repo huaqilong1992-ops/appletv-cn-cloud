@@ -1,42 +1,29 @@
 [
   {
-    "key": "ikunzyapi-com-10ee90",
-    "id": "10ee9009-c31a-4a81-8d2a-6de8e0f7341f",
-    "title": "iKun资源",
-    "name": "iKun资源",
-    "api": "https://ikunzyapi.com/api.php/provide/vod",
-    "format": "json",
-    "top": true,
-    "search": true,
-    "note": "实测可用 (721ms) · 直连去切片广告",
-    "m3u8_verified": true,
-    "latency_ms": 721
-  },
-  {
     "key": "caiji-moduapi-cc-b79906",
     "id": "b7990671-ab43-4ae3-81b9-e2cc120401ed",
     "title": "魔都动漫",
     "name": "魔都动漫",
     "api": "https://caiji.moduapi.cc/api.php/provide/vod",
     "format": "json",
-    "top": false,
+    "top": true,
     "search": true,
-    "note": "实测可用 (846ms) · 直连去切片广告 · 含中英动画/海外剧",
+    "note": "实测可用 (589ms) · 直连去切片广告 · 含中英动画/海外剧",
     "m3u8_verified": true,
-    "latency_ms": 846
+    "latency_ms": 589
   },
   {
-    "key": "m3u8-apiyhzy-com-5c413d",
-    "id": "5c413d55-f2ca-4d49-854c-2be705a3d2ab",
-    "title": "樱花资源",
-    "name": "樱花资源",
-    "api": "https://m3u8.apiyhzy.com/api.php/provide/vod",
+    "key": "ikunzyapi-com-10ee90",
+    "id": "10ee9009-c31a-4a81-8d2a-6de8e0f7341f",
+    "title": "iKun资源",
+    "name": "iKun资源",
+    "api": "https://ikunzyapi.com/api.php/provide/vod",
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1062ms) · 直连去切片广告",
+    "note": "实测可用 (758ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 1062
+    "latency_ms": 758
   },
   {
     "key": "www-mdzyapi-com-5ffb6e",
@@ -47,22 +34,22 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1095ms) · 直连去切片广告",
+    "note": "实测可用 (809ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 1095
+    "latency_ms": 809
   },
   {
-    "key": "cj-rycjapi-com-696d3e",
-    "id": "696d3e15-21a8-483a-893b-18ba4c0bc045",
-    "title": "如意资源",
-    "name": "如意资源",
-    "api": "https://cj.rycjapi.com/api.php/provide/vod",
+    "key": "m3u8-apiyhzy-com-5c413d",
+    "id": "5c413d55-f2ca-4d49-854c-2be705a3d2ab",
+    "title": "樱花资源",
+    "name": "樱花资源",
+    "api": "https://m3u8.apiyhzy.com/api.php/provide/vod",
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (4699ms) · 直连去切片广告",
+    "note": "实测可用 (1092ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 4699
+    "latency_ms": 1092
   },
   {
     "key": "api-wujinapi-me-bfa23a",
@@ -73,9 +60,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (578ms) · 直连去切片广告 · 含Netflix/儿童儿歌/欧美动漫",
+    "note": "实测可用 (969ms) · 直连去切片广告 · 含Netflix/儿童儿歌/欧美动漫",
     "m3u8_verified": false,
-    "latency_ms": 578
+    "latency_ms": 969
   },
   {
     "key": "api-ffzyapi-com-cceade",
@@ -86,22 +73,22 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (2980ms) · 直连去切片广告 · 含中英动画/海外剧",
+    "note": "实测可用 (3222ms) · 直连去切片广告 · 含中英动画/海外剧",
     "m3u8_verified": false,
-    "latency_ms": 2980
+    "latency_ms": 3222
   },
   {
-    "key": "360zyzz-com-84e8ae",
-    "id": "84e8ae98-e25a-4061-861b-825a351cd6a8",
-    "title": "360 资源",
-    "name": "360 资源",
-    "api": "https://360zyzz.com/api.php/provide/vod",
+    "key": "cj-rycjapi-com-696d3e",
+    "id": "696d3e15-21a8-483a-893b-18ba4c0bc045",
+    "title": "如意资源",
+    "name": "如意资源",
+    "api": "https://cj.rycjapi.com/api.php/provide/vod",
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1549ms) · 直连去切片广告",
-    "m3u8_verified": true,
-    "latency_ms": 1549
+    "note": "实测可用 (4799ms) · 直连去切片广告",
+    "m3u8_verified": false,
+    "latency_ms": 4799
   },
   {
     "key": "jyzyapi-com-ffb127",
@@ -112,22 +99,22 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1582ms) · 直连去切片广告",
+    "note": "实测可用 (1334ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 1582
+    "latency_ms": 1334
   },
   {
-    "key": "api-maoyanapi-top-d6abf0",
-    "id": "d6abf09e-fcd4-4c6d-8e64-4f0987edbb28",
-    "title": "猫眼资源",
-    "name": "猫眼资源",
-    "api": "https://api.maoyanapi.top/api.php/provide/vod",
+    "key": "360zyzz-com-84e8ae",
+    "id": "84e8ae98-e25a-4061-861b-825a351cd6a8",
+    "title": "360 资源",
+    "name": "360 资源",
+    "api": "https://360zyzz.com/api.php/provide/vod",
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (2088ms) · 直连去切片广告",
+    "note": "实测可用 (1554ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 2088
+    "latency_ms": 1554
   },
   {
     "key": "www-hongniuzy2-com-790172",
@@ -138,9 +125,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (2280ms) · 直连去切片广告",
+    "note": "实测可用 (1584ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 2280
+    "latency_ms": 1584
   },
   {
     "key": "iqiyizyapi-com-b36cb2",
@@ -151,8 +138,21 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (3020ms) · 直连去切片广告",
+    "note": "实测可用 (1933ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 3020
+    "latency_ms": 1933
+  },
+  {
+    "key": "caiji-maotaizy-cc-361de0",
+    "id": "361de0f4-6352-447d-8f97-d44bd6a745ce",
+    "title": "茅台资源",
+    "name": "茅台资源",
+    "api": "https://caiji.maotaizy.cc/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (3847ms) · 直连去切片广告",
+    "m3u8_verified": true,
+    "latency_ms": 3847
   }
 ]

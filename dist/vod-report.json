@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-17T20:49:59Z",
+  "generated_at_utc": "2026-12-18T20:48:01Z",
   "registry_errors": [],
   "stats": {
     "total_raw": 139,
@@ -7,82 +7,82 @@
     "dropped_invalid": 0,
     "dropped_duplicate": 33,
     "candidates_after_filter": 53,
-    "healthy_total": 30,
+    "healthy_total": 29,
     "healthy_count": 12,
-    "failed_count": 23
+    "failed_count": 24
   },
   "healthy_sources": [
-    {
-      "key": "ikunzyapi-com-10ee90",
-      "title": "iKun资源",
-      "format": "json",
-      "latency_ms": 721
-    },
     {
       "key": "caiji-moduapi-cc-b79906",
       "title": "魔都动漫",
       "format": "json",
-      "latency_ms": 846
+      "latency_ms": 589
     },
     {
-      "key": "m3u8-apiyhzy-com-5c413d",
-      "title": "樱花资源",
+      "key": "ikunzyapi-com-10ee90",
+      "title": "iKun资源",
       "format": "json",
-      "latency_ms": 1062
+      "latency_ms": 758
     },
     {
       "key": "www-mdzyapi-com-5ffb6e",
       "title": "魔都资源",
       "format": "json",
-      "latency_ms": 1095
+      "latency_ms": 809
     },
     {
-      "key": "cj-rycjapi-com-696d3e",
-      "title": "如意资源",
+      "key": "m3u8-apiyhzy-com-5c413d",
+      "title": "樱花资源",
       "format": "json",
-      "latency_ms": 4699
+      "latency_ms": 1092
     },
     {
       "key": "api-wujinapi-me-bfa23a",
       "title": "无尽资源",
       "format": "json",
-      "latency_ms": 578
+      "latency_ms": 969
     },
     {
       "key": "api-ffzyapi-com-cceade",
       "title": "非凡资源",
       "format": "json",
-      "latency_ms": 2980
+      "latency_ms": 3222
     },
     {
-      "key": "360zyzz-com-84e8ae",
-      "title": "360 资源",
+      "key": "cj-rycjapi-com-696d3e",
+      "title": "如意资源",
       "format": "json",
-      "latency_ms": 1549
+      "latency_ms": 4799
     },
     {
       "key": "jyzyapi-com-ffb127",
       "title": "金鹰点播",
       "format": "json",
-      "latency_ms": 1582
+      "latency_ms": 1334
     },
     {
-      "key": "api-maoyanapi-top-d6abf0",
-      "title": "猫眼资源",
+      "key": "360zyzz-com-84e8ae",
+      "title": "360 资源",
       "format": "json",
-      "latency_ms": 2088
+      "latency_ms": 1554
     },
     {
       "key": "www-hongniuzy2-com-790172",
       "title": "红牛资源",
       "format": "json",
-      "latency_ms": 2280
+      "latency_ms": 1584
     },
     {
       "key": "iqiyizyapi-com-b36cb2",
       "title": "爱奇艺",
       "format": "json",
-      "latency_ms": 3020
+      "latency_ms": 1933
+    },
+    {
+      "key": "caiji-maotaizy-cc-361de0",
+      "title": "茅台资源",
+      "format": "json",
+      "latency_ms": 3847
     }
   ],
   "failed_samples": [
@@ -92,14 +92,14 @@
       "reason": "<urlopen error [Errno -5] No address associated with hostname>"
     },
     {
+      "title": "猫眼资源",
+      "api": "https://api.maoyanapi.top/api.php/provide/vod",
+      "reason": "HTTP Error 500: Internal Server Error"
+    },
+    {
       "title": "飘零资源",
       "api": "https://p2100.net/api.php/provide/vod",
       "reason": "HTTP Error 403: Forbidden"
-    },
-    {
-      "title": "旺旺资源",
-      "api": "https://api.wwzy.tv/api.php/provide/vod",
-      "reason": "invalid_or_empty_response"
     },
     {
       "title": "暴风资源",
@@ -107,19 +107,29 @@
       "reason": "sample_m3u8_dead"
     },
     {
-      "title": "百度云zy",
-      "api": "https://pz.v88.qzz.io/?url=https://api.apibdzy.com/api.php/provide/vod",
+      "title": "卧龙资源",
+      "api": "https://wolongzyw.com/api.php/provide/vod",
       "reason": "invalid_or_empty_response"
     },
     {
-      "title": "艾旦影视",
-      "api": "https://pz.v88.qzz.io/?url=https://lovedan.net/api.php/provide/vod",
+      "title": "旺旺资源",
+      "api": "https://api.wwzy.tv/api.php/provide/vod",
+      "reason": "invalid_or_empty_response"
+    },
+    {
+      "title": "百度云zy",
+      "api": "https://pz.v88.qzz.io/?url=https://api.apibdzy.com/api.php/provide/vod",
       "reason": "invalid_or_empty_response"
     },
     {
       "title": "量子资源",
       "api": "https://cj.lzcaiji.com/api.php/provide/vod",
       "reason": "sample_m3u8_dead"
+    },
+    {
+      "title": "艾旦影视",
+      "api": "https://pz.v88.qzz.io/?url=https://lovedan.net/api.php/provide/vod",
+      "reason": "invalid_or_empty_response"
     },
     {
       "title": "天堂资源",
@@ -132,9 +142,9 @@
       "reason": "invalid_or_empty_response"
     },
     {
-      "title": "卧龙资源",
-      "api": "https://wolongzyw.com/api.php/provide/vod",
-      "reason": "invalid_or_empty_response"
+      "title": "酷点资源",
+      "api": "https://api.kuapi.cc/api.php/provide/vod",
+      "reason": "<urlopen error [Errno -2] Name or service not known>"
     },
     {
       "title": "唐人街",
@@ -142,14 +152,14 @@
       "reason": "<urlopen error [Errno 111] Connection refused>"
     },
     {
-      "title": "酷点资源",
-      "api": "https://api.kuapi.cc/api.php/provide/vod",
-      "reason": "<urlopen error [Errno -2] Name or service not known>"
-    },
-    {
       "title": "鱼乐资源网",
       "api": "https://api.yulecj.com/api.php/provide/vod",
       "reason": "<urlopen error [Errno -2] Name or service not known>"
+    },
+    {
+      "title": "酷点资源",
+      "api": "https://kudian10.com/api.php/provide/vod",
+      "reason": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'kudian10.com'. (_ssl.c:1018)>"
     },
     {
       "title": "海外看資源",
@@ -167,9 +177,9 @@
       "reason": "invalid_or_empty_response"
     },
     {
-      "title": "酷点资源",
-      "api": "https://kudian10.com/api.php/provide/vod",
-      "reason": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'kudian10.com'. (_ssl.c:1018)>"
+      "title": "量子影视",
+      "api": "https://cj.lziapi.com/api.php/provide/vod",
+      "reason": "sample_m3u8_dead"
     },
     {
       "title": "乐活影视",
@@ -177,14 +187,9 @@
       "reason": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'lehootv.com'. (_ssl.c:1018)>"
     },
     {
-      "title": "量子影视",
-      "api": "https://cj.lziapi.com/api.php/provide/vod",
-      "reason": "sample_m3u8_dead"
-    },
-    {
-      "title": "优质资源库",
-      "api": "https://api.1080zyku.com/inc/api.php/provide/vod",
-      "reason": "no_m3u8_in_xml_detail"
+      "title": "速更资源",
+      "api": "https://sugengzy.cn/api.php/provide/vod",
+      "reason": "invalid_or_empty_response"
     },
     {
       "title": "卧龙资源",
@@ -192,9 +197,9 @@
       "reason": "invalid_or_empty_response"
     },
     {
-      "title": "速更资源",
-      "api": "https://sugengzy.cn/api.php/provide/vod",
-      "reason": "invalid_or_empty_response"
+      "title": "优质资源库",
+      "api": "https://api.1080zyku.com/inc/api.php/provide/vod",
+      "reason": "no_m3u8_in_xml_detail"
     },
     {
       "title": "39影視",
