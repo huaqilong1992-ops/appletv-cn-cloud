@@ -351,18 +351,29 @@ export function isCategoryBlocked(name, regex) {
 
 /**
  * Generates Syncnext-compatible source entries.
- * Always pins `AutoPrimary` (`/vod/auto/...`) first for real-time failover,
- * followed by up to 10 individual healthy sources for global search & fallback.
+ * Always pins `KidsCurated` (`安谧小影院`) and `LivingRoomCurated` (`客厅精选`)
+ * with `Top: true`, followed by `AutoPrimary` and up to 10 healthy fallback sources.
  */
 export function buildSyncnextSources(sources, workerOrigin, token = "") {
   const basePrefix = buildBasePrefix(workerOrigin, token);
+  const kidsEntry = {
+    id: "00000000-0000-4000-8000-00000000c002",
+    Top: true,
+    note: "8岁专属·中英动画/迪士尼/儿歌",
+    GEO: "Only-China",
+    Search: true,
+    title: "安谧小影院",
+    name: "KidsCurated",
+    api: `${basePrefix}/vod/kids/api.php/provide/vod/at/xml`,
+  };
+
   const curatedEntry = {
     id: "00000000-0000-4000-8000-00000000c001",
     Top: true,
-    note: "免切源·儿童动画置顶·腾芒优爱/奈飞/综艺自动匹源去广告",
+    note: "腾芒优爱·奈飞·综艺·电影",
     GEO: "Only-China",
     Search: true,
-    title: "客厅精选（免切源·儿童/腾芒优爱/奈飞）",
+    title: "客厅精选",
     name: "LivingRoomCurated",
     api: `${basePrefix}/vod/curated/api.php/provide/vod/at/xml`,
   };
@@ -389,7 +400,7 @@ export function buildSyncnextSources(sources, workerOrigin, token = "") {
     api: `${basePrefix}/vod/${encodeURIComponent(src.key)}/api.php/provide/vod/at/xml`,
   }));
 
-  return [curatedEntry, autoEntry].concat(individual);
+  return [kidsEntry, curatedEntry, autoEntry].concat(individual);
 }
 
 export function buildForwardManifest(workerOrigin, token = "") {
@@ -5305,7 +5316,8 @@ const REGION_LABELS = {
 };
 const DISCOVER_NOISE_TYPE_RE = /体育|足球|NBA|CBA|LPL|WCBA|德甲|英超|西甲|意甲|法甲|篮球|明星|短片|解说|预告/i;
 const KIDS_UNSAFE_TITLE_RE =
-  /瑞克和莫蒂|恶搞之家|南方公园|极恶老大|辛普森|进击的巨人|电锯人|鬼灭|咒术|逆天邪神|斗破|完美世界|吞噬星空|一念永恒|凡人修仙|灵境行者|长生未央|掌中听澜|杀手|谋杀|血腥|恐怖|丧尸|解说/i;
+  /瑞克和莫蒂|恶搞之家|南方公园|极恶老大|辛普森|进击的巨人|电锯人|鬼灭|咒术|逆天邪神|斗破|完美世界|吞噬星空|一念永恒|凡人修仙|灵境行者|长生未央|掌中听澜|杀手|谋杀|凶杀|血腥|恐怖|惊悚|悬疑|丧尸|犯罪|黑帮|色情|情色|性感|女性主义|渣男|出轨|离婚|复仇|宫斗|霸总|短剧|解说|泥面人/i;
+const KIDS_UNSAFE_TYPE_RE = /恐怖|惊悚|伦理|情色|犯罪|悬疑|福利|短剧|解说|预告|战争|灾难/i;
 
 /**
  * Maps upstream area/category strings into one of:
@@ -5615,6 +5627,9 @@ export function getDoubanPagePlan(kind, region, sub = "all", year = "all", sort 
         safePg,
         "kids_disney"
       );
+    }
+    if (sub === "family") {
+      return makeSingleNewSearchPlan("儿童", "", "other", "U", safePg, "kids_family", "家庭");
     }
     return makeSingleNewSearchPlan("动画,儿童", "", "other", "U", safePg, "kids_all");
   }
@@ -6263,6 +6278,15 @@ export const CURATED_SYNCNEXT_CLASSES = [
   { id: "111", name: "热门电影", kind: "movie", sub: "all", region: "all" },
 ];
 
+export const KIDS_SYNCNEXT_CLASSES = [
+  { id: "201", name: "精选动画", kind: "kids", sub: "all", region: "all" },
+  { id: "202", name: "迪士尼·皮克斯", kind: "kids", sub: "disney", region: "all" },
+  { id: "203", name: "英文动画", kind: "kids", sub: "en", region: "all" },
+  { id: "204", name: "英文儿歌·拼读", kind: "kids", sub: "phonics", region: "all" },
+  { id: "205", name: "国产动画", kind: "kids", sub: "cn", region: "all" },
+  { id: "206", name: "合家欢电影", kind: "kids", sub: "family", region: "all" },
+];
+
 const CURATED_ID_BASE = 10000000;
 const CURATED_HOST_SLOTS = [
   ["ikunzyapi", 1],
@@ -6347,7 +6371,7 @@ export function pickBestMacCmsMatchForTitle(items, title, year = "", kind = "tv"
     if (DISCOVER_NOISE_TYPE_RE.test(it.type_name || "")) continue;
     const rawName = String(it.vod_name || "");
     if (/电影解说|解说/i.test(rawName)) continue;
-    if (kind === "kids" && KIDS_UNSAFE_TITLE_RE.test(rawName)) continue;
+    if (kind === "kids" && (KIDS_UNSAFE_TITLE_RE.test(rawName) || KIDS_UNSAFE_TYPE_RE.test(it.type_name || ""))) continue;
 
     const candNorm = normalizeMatchTitle(rawName);
     if (!candNorm) continue;
@@ -6430,10 +6454,10 @@ function buildCuratedVodItem(matched, cand, sourceObj, sources, catDef, basePref
   };
 }
 
-function emitCuratedResponse(payload, wantsXml, cacheMaxAge = 900) {
+function emitCuratedResponse(payload, wantsXml, cacheMaxAge = 1800, sourceHeader = "curated") {
   const headers = {
     "Cache-Control": `public, max-age=${cacheMaxAge}`,
-    "X-VOD-Source": "curated",
+    "X-VOD-Source": sourceHeader,
   };
   if (wantsXml) {
     return textResponse(jsonToMacCmsXml(payload), "application/xml; charset=utf-8", 200, headers);
@@ -6441,11 +6465,16 @@ function emitCuratedResponse(payload, wantsXml, cacheMaxAge = 900) {
   return jsonResponse(payload, 200, headers);
 }
 
-async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, activeToken, env, ctx) {
+async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, activeToken, env, ctx, mode = "curated") {
+  const isKidsMode = mode === "kids";
+  const activeClasses = isKidsMode ? KIDS_SYNCNEXT_CLASSES : CURATED_SYNCNEXT_CLASSES;
+  const defaultCatId = isKidsMode ? "201" : "104";
+  const xSourceHeader = isKidsMode ? "kids" : "curated";
+
   const blockedRegex = buildBlockedRegex(env);
   const adFilterEnabled = String(env.ENABLE_AD_FILTER || "true").toLowerCase() !== "false";
   const basePrefix = buildBasePrefix(workerOrigin, activeToken);
-  const classList = CURATED_SYNCNEXT_CLASSES.map((c) => ({ type_id: c.id, type_name: c.name }));
+  const classList = activeClasses.map((c) => ({ type_id: c.id, type_name: c.name }));
 
   // Branch 1: Direct ID detail lookup (`ids=...`)
   const rawIdsParam = String(query.ids || "").trim();
@@ -6534,7 +6563,8 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
         list: detailItems,
       },
       wantsXml,
-      300
+      300,
+      xSourceHeader
     );
   }
 
@@ -6542,7 +6572,23 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
   const wd = String(query.wd || "").trim();
   if (wd) {
     const pg = Math.max(1, Math.floor(Number(query.pg || 1)));
-    const searchSources = sources.slice(0, 3);
+    if (isKidsMode && KIDS_UNSAFE_TITLE_RE.test(wd)) {
+      return emitCuratedResponse(
+        {
+          page: pg,
+          pagecount: pg,
+          limit: 20,
+          total: 0,
+          class: classList,
+          list: [],
+        },
+        wantsXml,
+        180,
+        xSourceHeader
+      );
+    }
+
+    const searchSources = (isKidsMode ? pickCuratedCandidateSources(sources, "kids") : sources).slice(0, 3);
     const responses = await Promise.all(
       searchSources.map((src) =>
         queryUpstreamVod(src, ["ac=detail", `pg=${pg}`, `wd=${encodeURIComponent(wd)}`], false)
@@ -6565,6 +6611,9 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
       for (const item of cleaned.list || []) {
         if (!hasPlayableM3u8(item)) continue;
         if (DISCOVER_NOISE_TYPE_RE.test(item.type_name || "")) continue;
+        if (isKidsMode && (KIDS_UNSAFE_TITLE_RE.test(item.vod_name || "") || KIDS_UNSAFE_TYPE_RE.test(item.type_name || ""))) {
+          continue;
+        }
         const dedupKey = `${normalizeMatchTitle(item.vod_name)}::${entry.src.key}`;
         if (!normalizeMatchTitle(item.vod_name) || seen.has(dedupKey)) continue;
         seen.add(dedupKey);
@@ -6588,22 +6637,26 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
         list: searchItems,
       },
       wantsXml,
-      180
+      180,
+      xSourceHeader
     );
   }
 
   // Branch 3: Category / Home Browse (`ac=list`, `ac=videolist`, `ac=detail`, or omitted)
   const reqTid = String(query.t || "").trim();
   const catDef =
-    CURATED_SYNCNEXT_CLASSES.find((c) => c.id === reqTid) ||
-    CURATED_SYNCNEXT_CLASSES.find((c) => c.id === "104");
+    activeClasses.find((c) => c.id === reqTid) ||
+    activeClasses.find((c) => c.id === defaultCatId) ||
+    activeClasses[0];
   const pg = Math.max(1, Math.floor(Number(query.pg || 1)));
+  const kidsSafeCategory = isKidsMode || catDef.kind === "kids";
 
   const edgeCache = typeof caches !== "undefined" && caches.default ? caches.default : null;
   const cacheReq = edgeCache
     ? new Request(
         "https://cache.internal/vod/curated?" +
           new URLSearchParams({
+            mode: xSourceHeader,
             t: catDef.id,
             pg: String(pg),
             fmt: wantsXml ? "xml" : "json",
@@ -6652,37 +6705,39 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
     for (let i = 0; i < rawList.length; i++) {
       const it = rawList[i];
       if (!hasPlayableM3u8(it)) continue;
+      if (kidsSafeCategory && (KIDS_UNSAFE_TITLE_RE.test(it.vod_name || "") || KIDS_UNSAFE_TYPE_RE.test(it.type_name || ""))) {
+        continue;
+      }
       const srcObj = sources.find((s) => s.key === it._sourceKey) || sources[0];
       const built = buildCuratedVodItem(it, null, srcObj, sources, catDef, basePrefix);
       if (seenIds.has(built.vod_id)) continue;
       seenIds.add(built.vod_id);
       resolvedItems.push(built);
-      if (resolvedItems.length >= 15) break;
+      if (resolvedItems.length >= 36) break;
     }
     const rawPc = Number((fallbackRes && fallbackRes.pageCount) || 0);
     pagecount =
       resolvedItems.length > 0
-        ? Math.min(30, Math.max(pg, rawPc || (resolvedItems.length >= 10 ? pg + 1 : pg)))
+        ? Math.min(30, Math.max(pg, rawPc || (resolvedItems.length >= 16 ? pg + 1 : pg)))
         : pg;
     total = Number((fallbackRes && fallbackRes.total) || resolvedItems.length);
   } else {
-    const doubanPg = Math.floor((pg - 1) / 2) + 1;
-    const halfIdx = (pg - 1) % 2;
     let pool = { items: [], anyBatchFull: false, fallbackContinues: false };
     try {
-      pool = await fetchDoubanHotPool(catDef.kind, catDef.region, catDef.sub, "all", "hot", doubanPg);
+      pool = await fetchDoubanHotPool(catDef.kind, catDef.region, catDef.sub, "all", "hot", pg);
     } catch (_err) {
       pool = { items: [], anyBatchFull: false, fallbackContinues: false };
     }
 
     const filtered = (pool.items || []).filter(
-      (it) => !(catDef.kind === "kids" && KIDS_UNSAFE_TITLE_RE.test(it.title || ""))
+      (it) => !(kidsSafeCategory && KIDS_UNSAFE_TITLE_RE.test(it.title || ""))
     );
-    const candidates = filtered.slice(halfIdx * 10, halfIdx * 10 + 10);
+    const candidates = filtered.slice(0, 20);
     const top3 = pickCuratedCandidateSources(sources, catDef.kind);
     const resolvedByIdx = new Array(candidates.length).fill(null);
 
-    const waveCaps = [10, 10, 8];
+    const waveCaps = [20, 11, 5];
+    let waveSubreqs = 0;
     for (let wIdx = 0; wIdx < top3.length; wIdx++) {
       const src = top3[wIdx];
       const missingIndices = [];
@@ -6691,7 +6746,8 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
       }
       if (!missingIndices.length) break;
 
-      const waveIndices = missingIndices.slice(0, waveCaps[wIdx] || 8);
+      const waveIndices = missingIndices.slice(0, waveCaps[wIdx] || 5);
+      waveSubreqs += waveIndices.length;
       const waveResponses = await Promise.all(
         waveIndices.map((cIdx) =>
           queryUpstreamVod(
@@ -6725,20 +6781,53 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
     }
 
     const seenResolvedIds = new Set();
+    const seenResolvedTitles = new Set();
     for (let i = 0; i < resolvedByIdx.length; i++) {
       const item = resolvedByIdx[i];
       if (!item || seenResolvedIds.has(item.vod_id)) continue;
       seenResolvedIds.add(item.vod_id);
+      const nt = normalizeMatchTitle(item.vod_name);
+      if (nt) seenResolvedTitles.add(nt);
       resolvedItems.push(item);
     }
 
+    // Netflix top-up with native Netflix categories when Douban yields fewer than 20 playable items
+    if (catDef.kind === "streaming" && resolvedItems.length > 0 && resolvedItems.length < 20 && waveSubreqs <= 36) {
+      const topUpSources = pickCuratedCandidateSources(sources, "streaming").slice(0, 1);
+      const nfFallback = await fetchMacCmsHotFallback(
+        topUpSources,
+        workerOrigin,
+        activeToken,
+        env,
+        "streaming",
+        "all",
+        "all",
+        "hot",
+        pg,
+        "netflix"
+      ).catch(() => null);
+      const nfList = Array.isArray(nfFallback && nfFallback.items) ? nfFallback.items : [];
+      for (let i = 0; i < nfList.length; i++) {
+        const it = nfList[i];
+        if (!hasPlayableM3u8(it)) continue;
+        const nt = normalizeMatchTitle(it.vod_name || it.title);
+        if (nt && seenResolvedTitles.has(nt)) continue;
+        const srcObj = topUpSources.find((s) => s.key === it._sourceKey) || topUpSources[0];
+        const built = buildCuratedVodItem(it, null, srcObj, sources, catDef, basePrefix);
+        if (seenResolvedIds.has(built.vod_id)) continue;
+        seenResolvedIds.add(built.vod_id);
+        if (nt) seenResolvedTitles.add(nt);
+        resolvedItems.push(built);
+        if (resolvedItems.length >= 26) break;
+      }
+    }
+
     if (resolvedItems.length > 0) {
-      const hasNextHalf = halfIdx === 0 && filtered.length > 10;
       const hasMore =
         pg < 30 &&
-        (hasNextHalf || pool.anyBatchFull || pool.fallbackContinues);
+        (pool.anyBatchFull || pool.fallbackContinues || resolvedItems.length >= 16);
       pagecount = hasMore ? pg + 1 : pg;
-      total = hasMore ? pagecount * 10 : (pg - 1) * 10 + resolvedItems.length;
+      total = hasMore ? pagecount * Math.max(20, resolvedItems.length) : (pg - 1) * 20 + resolvedItems.length;
     } else {
       const fallbackRes = await fetchMacCmsHotFallback(
         sources,
@@ -6756,17 +6845,20 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
       for (let i = 0; i < rawList.length; i++) {
         const it = rawList[i];
         if (!hasPlayableM3u8(it)) continue;
+        if (kidsSafeCategory && (KIDS_UNSAFE_TITLE_RE.test(it.vod_name || "") || KIDS_UNSAFE_TYPE_RE.test(it.type_name || ""))) {
+          continue;
+        }
         const srcObj = sources.find((s) => s.key === it._sourceKey) || sources[0];
         const built = buildCuratedVodItem(it, null, srcObj, sources, catDef, basePrefix);
         if (seenResolvedIds.has(built.vod_id)) continue;
         seenResolvedIds.add(built.vod_id);
         resolvedItems.push(built);
-        if (resolvedItems.length >= 15) break;
+        if (resolvedItems.length >= 24) break;
       }
       const rawPc = Number((fallbackRes && fallbackRes.pageCount) || 0);
       pagecount =
         resolvedItems.length > 0
-          ? Math.min(30, Math.max(pg, rawPc || (resolvedItems.length >= 10 ? pg + 1 : pg)))
+          ? Math.min(30, Math.max(pg, rawPc || (resolvedItems.length >= 16 ? pg + 1 : pg)))
           : pg;
       total = Number((fallbackRes && fallbackRes.total) || resolvedItems.length);
     }
@@ -6776,13 +6868,14 @@ async function handleCuratedVodRequest(query, wantsXml, sources, workerOrigin, a
     {
       page: pg,
       pagecount,
-      limit: 10,
+      limit: Math.max(20, resolvedItems.length),
       total,
       class: classList,
       list: resolvedItems,
     },
     wantsXml,
-    900
+    1800,
+    xSourceHeader
   );
   await storeCuratedEdgeCache(resp, resolvedItems.length);
   return resp;
@@ -6862,6 +6955,7 @@ export default {
           "/syncnext/sources.json",
           "/forward/widgets.fwd",
           "/forward/vod-widget.js",
+          "/vod/kids/api.php/provide/vod/at/xml",
           "/vod/curated/api.php/provide/vod/at/xml",
           "/vod/auto/api.php/provide/vod/at/xml",
           "/vod/<sourceKey>/api.php/provide/vod/at/xml",
@@ -7233,7 +7327,7 @@ export default {
       const suffixPath = vodMatch[2];
       const wantsXml = /\/at\/xml\/?$/i.test(suffixPath);
 
-      if (sourceKey === "curated") {
+      if (sourceKey === "curated" || sourceKey === "kids") {
         return await handleCuratedVodRequest(
           query,
           wantsXml,
@@ -7241,7 +7335,8 @@ export default {
           workerOrigin,
           activeToken,
           env,
-          ctx
+          ctx,
+          sourceKey
         );
       }
 

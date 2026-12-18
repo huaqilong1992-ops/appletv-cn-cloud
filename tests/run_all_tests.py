@@ -268,20 +268,23 @@ var tokenParsed = extractPathToken("/t/secret123/vod/auto/api.php/provide/vod/at
 assert(tokenParsed.pathToken === "secret123" && tokenParsed.routePath === "/vod/auto/api.php/provide/vod/at/xml", "Path token extraction failed");
 
 var syncSources = buildSyncnextSources(DEFAULT_SOURCES, origin, token);
-assert(syncSources.length === 4, "Expected LivingRoomCurated + AutoPrimary + 2 template Syncnext sources");
-assert(syncSources[0].name === "LivingRoomCurated" && syncSources[0].Top === true, "First Syncnext source must be pinned LivingRoomCurated");
-assert(syncSources[0].api === origin + "/t/" + token + "/vod/curated/api.php/provide/vod/at/xml", "LivingRoomCurated API URL mismatch");
-assert(syncSources[0].api.indexOf("?") === -1, "Syncnext curated API URL must NOT contain query '?' so Syncnext can append ?ac=...");
-assert(syncSources[1].name === "AutoPrimary" && syncSources[1].Top === false, "Second Syncnext source must be AutoPrimary with Top=false");
-assert(syncSources[1].api === origin + "/t/" + token + "/vod/auto/api.php/provide/vod/at/xml", "AutoPrimary API URL mismatch");
-assert(syncSources[1].api.indexOf("?") === -1, "Syncnext auto API URL must NOT contain query '?'");
+assert(syncSources.length === 5, "Expected KidsCurated + LivingRoomCurated + AutoPrimary + 2 template Syncnext sources");
+assert(syncSources[0].name === "KidsCurated" && syncSources[0].Top === true && syncSources[0].title === "安谧小影院", "First Syncnext source must be pinned KidsCurated (安谧小影院)");
+assert(syncSources[0].api === origin + "/t/" + token + "/vod/kids/api.php/provide/vod/at/xml", "KidsCurated API URL mismatch");
+assert(syncSources[0].api.indexOf("?") === -1, "Syncnext kids API URL must NOT contain query '?' so Syncnext can append ?ac=...");
+assert(syncSources[1].name === "LivingRoomCurated" && syncSources[1].Top === true && syncSources[1].title === "客厅精选", "Second Syncnext source must be pinned LivingRoomCurated (客厅精选)");
+assert(syncSources[1].api === origin + "/t/" + token + "/vod/curated/api.php/provide/vod/at/xml", "LivingRoomCurated API URL mismatch");
+assert(syncSources[1].api.indexOf("?") === -1, "Syncnext curated API URL must NOT contain query '?' so Syncnext can append ?ac=...");
+assert(syncSources[2].name === "AutoPrimary" && syncSources[2].Top === false, "Third Syncnext source must be AutoPrimary with Top=false");
+assert(syncSources[2].api === origin + "/t/" + token + "/vod/auto/api.php/provide/vod/at/xml", "AutoPrimary API URL mismatch");
+assert(syncSources[2].api.indexOf("?") === -1, "Syncnext auto API URL must NOT contain query '?'");
 
 var twelveSources = [];
 for (var si = 1; si <= 12; si++) {
   twelveSources.push({ key: "src" + si, id: "id-" + si, title: "源" + si, name: "Src" + si, api: "https://s" + si + ".example.com/vod" });
 }
 var cappedSync = buildSyncnextSources(twelveSources, origin, token);
-assert(cappedSync.length === 12, "buildSyncnextSources must return LivingRoomCurated + AutoPrimary + 10 sources when given 12");
+assert(cappedSync.length === 13, "buildSyncnextSources must return KidsCurated + LivingRoomCurated + AutoPrimary + 10 sources when given 12");
 
 assert(isCategoryBlocked("儿童儿歌") === false, "儿童儿歌 must not be blocked");
 assert(isCategoryBlocked("Netflix自制剧") === false, "Netflix自制剧 must not be blocked");
@@ -625,6 +628,34 @@ var blockedKidsRm = pickBestMacCmsMatchForTitle(matchCandidates, "瑞克和莫�
 assert(blockedKidsRm === null, "Must reject KIDS_UNSAFE_TITLE_RE titles when kind=kids");
 var unplayableOnly = pickBestMacCmsMatchForTitle([matchCandidates[1]], "疯狂动物城", "2016", "movie");
 assert(unplayableOnly === null, "Must reject items without playable .m3u8");
+
+// 11. Dedicated 8yo daughter channel (KidsCurated), family movies & expanded kid safety
+assert(KIDS_SYNCNEXT_CLASSES.length === 6, "Expected 6 KidsCurated classes");
+assert(KIDS_SYNCNEXT_CLASSES[0].id === "201" && KIDS_SYNCNEXT_CLASSES[0].name === "精选动画", "First kids class must be 精选动画 (201)");
+var kidsClassNames = KIDS_SYNCNEXT_CLASSES.map(function (c) { return c.name; });
+[
+  "精选动画",
+  "迪士尼·皮克斯",
+  "英文动画",
+  "英文儿歌·拼读",
+  "国产动画",
+  "合家欢电影"
+].forEach(function (expectedName) {
+  assert(kidsClassNames.indexOf(expectedName) !== -1, "Missing kids class: " + expectedName);
+});
+
+var kidsFamilyPlan1 = getDoubanPagePlan("kids", "all", "family", "all", "hot", 1);
+assert(
+  kidsFamilyPlan1.specs.length === 1 &&
+  kidsFamilyPlan1.specs[0].url.indexOf("tags=" + encodeURIComponent("儿童")) !== -1 &&
+  kidsFamilyPlan1.specs[0].url.indexOf("genres=" + encodeURIComponent("家庭")) !== -1,
+  "kids/family plan must encode tags=儿童 and genres=家庭"
+);
+
+assert(KIDS_UNSAFE_TITLE_RE.test("泥面人") === true, "Expanded KIDS_UNSAFE_TITLE_RE must block 泥面人");
+assert(KIDS_UNSAFE_TITLE_RE.test("恐怖片") === true, "Expanded KIDS_UNSAFE_TITLE_RE must block 恐怖片");
+assert(KIDS_UNSAFE_TITLE_RE.test("海蒂和爷爷") === false, "Expanded KIDS_UNSAFE_TITLE_RE must allow 海蒂和爷爷");
+assert(KIDS_UNSAFE_TITLE_RE.test("疯狂动物城2") === false, "Expanded KIDS_UNSAFE_TITLE_RE must allow 疯狂动物城2");
 
 "ALL WORKER JS TESTS PASSED";
 """
