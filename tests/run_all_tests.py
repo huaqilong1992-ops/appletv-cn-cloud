@@ -362,8 +362,13 @@ assert(
   webHtml.indexOf("nextEpBtn") !== -1 &&
   webHtml.indexOf("theaterInfoTitle") !== -1 &&
   webHtml.indexOf("theaterMetaRow") !== -1 &&
-  webHtml.indexOf("ep-grid-wide") !== -1,
-  "Web player missing Netflix UI / library / kids / streaming / version switcher / mobile PWA controls"
+  webHtml.indexOf("ep-grid-wide") !== -1 &&
+  webHtml.indexOf("cinema-vod-seg-v1") !== -1 &&
+  webHtml.indexOf("createCachedFragLoader") !== -1 &&
+  webHtml.indexOf("startBackgroundEpisodePrefetch") !== -1 &&
+  webHtml.indexOf("pruneCachedEpisodes") !== -1 &&
+  webHtml.indexOf("fLoader") !== -1,
+  "Web player missing Netflix UI / disk cache engine / prefetcher controls"
 );
 var scriptOpen = webHtml.indexOf("<script>");
 var scriptClose = webHtml.lastIndexOf("</" + "script>");

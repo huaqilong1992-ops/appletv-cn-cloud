@@ -2427,6 +2427,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     playerMode: readSavedPlayerMode(),
     activeEngine: "",
     playSeq: 0,
+    prefetchRunId: 0,
+    prefetchAbort: null,
+    prefetchProgress: null,
     bufferTimer: null,
     stallTimer: null,
     stallRecoverCount: 0,
@@ -3382,6 +3385,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   }
 
   function clearPlaybackTimers() {
+    stopBackgroundPrefetch();
     if (state.bufferTimer) {
       clearInterval(state.bufferTimer);
       state.bufferTimer = null;
@@ -3394,6 +3398,475 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     if (state.helperTimer) {
       clearTimeout(state.helperTimer);
       state.helperTimer = null;
+    }
+  }
+
+  var VOD_CACHE_NAME = "cinema-vod-seg-v1";
+  var MAX_SEG_CACHE_BYTES = IS_MOBILE ? (250 * 1024 * 1024) : (1300 * 1024 * 1024);
+  var MAX_MEM_FALLBACK_BYTES = IS_MOBILE ? (64 * 1024 * 1024) : (260 * 1024 * 1024);
+  var segCachePromise = null;
+  var segMetaByUrl = new Map();
+  var segMemStore = new Map();
+  var totalTrackedCacheBytes = 0;
+
+  function getDiskCache() {
+    if (typeof window === "undefined" || !window.caches || typeof window.caches.open !== "function") {
+      return Promise.resolve(null);
+    }
+    if (!segCachePromise) {
+      segCachePromise = window.caches.open(VOD_CACHE_NAME).catch(function () {
+        return null;
+      });
+    }
+    return segCachePromise;
+  }
+
+  async function readCachedSegment(url) {
+    if (segMemStore.has(url)) {
+      return segMemStore.get(url);
+    }
+    try {
+      var cache = await getDiskCache();
+      if (!cache) return null;
+      var resp = await cache.match(url);
+      if (!resp) return null;
+      return await resp.arrayBuffer();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function hasCachedSegment(url) {
+    if (segMetaByUrl.has(url) || segMemStore.has(url)) return true;
+    try {
+      var cache = await getDiskCache();
+      if (!cache) return false;
+      var resp = await cache.match(url);
+      return Boolean(resp);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function writeCachedSegment(url, arrayBuf, groupUrl) {
+    if (!url || !arrayBuf || !arrayBuf.byteLength) return false;
+    var size = arrayBuf.byteLength;
+    var prev = segMetaByUrl.get(url);
+    if (prev) {
+      totalTrackedCacheBytes = Math.max(0, totalTrackedCacheBytes - (prev.bytes || 0));
+    }
+    segMetaByUrl.set(url, { group: groupUrl || "", bytes: size, ts: Date.now() });
+    totalTrackedCacheBytes += size;
+
+    try {
+      var cache = await getDiskCache();
+      if (cache) {
+        var cloned = arrayBuf.slice ? arrayBuf.slice(0) : arrayBuf;
+        await cache.put(
+          url,
+          new Response(cloned, {
+            status: 200,
+            headers: { "Content-Type": "video/mp2t" }
+          })
+        );
+        return true;
+      }
+    } catch (e) {
+      if (e && e.name === "QuotaExceededError" && state.prefetchProgress) {
+        state.prefetchProgress.capped = true;
+      }
+      return false;
+    }
+
+    // In-memory fallback only when CacheStorage is unavailable (e.g. private browsing)
+    try {
+      if (segMemStore.has(url)) segMemStore.delete(url);
+      segMemStore.set(url, arrayBuf.slice ? arrayBuf.slice(0) : arrayBuf);
+      var memBytes = 0;
+      segMemStore.forEach(function (buf) { memBytes += (buf && buf.byteLength) || 0; });
+      if (memBytes > MAX_MEM_FALLBACK_BYTES) {
+        var iter = segMemStore.keys();
+        while (memBytes > MAX_MEM_FALLBACK_BYTES) {
+          var oldest = iter.next();
+          if (oldest.done) break;
+          var ob = segMemStore.get(oldest.value);
+          segMemStore.delete(oldest.value);
+          memBytes -= (ob && ob.byteLength) || 0;
+        }
+      }
+      return true;
+    } catch (e2) {
+      return false;
+    }
+  }
+
+  async function pruneCachedEpisodes(keepGroupsArray) {
+    var keepSet = new Set((keepGroupsArray || []).filter(Boolean));
+    var keepUrls = new Set();
+    var newTotal = 0;
+    segMetaByUrl.forEach(function (meta, urlKey) {
+      if (keepSet.has(meta.group)) {
+        keepUrls.add(urlKey);
+        newTotal += (meta.bytes || 0);
+      } else {
+        segMetaByUrl.delete(urlKey);
+        segMemStore.delete(urlKey);
+      }
+    });
+    totalTrackedCacheBytes = newTotal;
+
+    try {
+      var cache = await getDiskCache();
+      if (cache && typeof cache.keys === "function") {
+        var reqs = await cache.keys();
+        for (var i = 0; i < reqs.length; i++) {
+          var rUrl = reqs[i] && reqs[i].url;
+          if (rUrl && !keepUrls.has(rUrl)) {
+            await cache.delete(reqs[i]).catch(function () {});
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  function parseM3u8Text(text, baseUrl) {
+    var lines = String(text || "").replace(/\\r\\n/g, "\\n").replace(/\\r/g, "\\n").split("\\n");
+    var isMaster = false;
+    var subPlaylistUrl = "";
+    var segments = [];
+    var seen = new Set();
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      if (line.indexOf("#EXT-X-STREAM-INF") === 0) {
+        isMaster = true;
+        continue;
+      }
+      if (line.indexOf("#EXT-X-MAP") === 0) {
+        var mm = /URI="([^"]+)"/i.exec(line);
+        if (mm && mm[1]) {
+          try {
+            var mapAbs = new URL(mm[1], baseUrl).href;
+            if (!seen.has(mapAbs)) {
+              seen.add(mapAbs);
+              segments.push(mapAbs);
+            }
+          } catch (e) {}
+        }
+        continue;
+      }
+      if (line.charAt(0) === "#") continue;
+      try {
+        var abs = new URL(line, baseUrl).href;
+        if (isMaster && !subPlaylistUrl) {
+          subPlaylistUrl = abs;
+        } else if (!isMaster && !seen.has(abs)) {
+          seen.add(abs);
+          segments.push(abs);
+        }
+      } catch (e2) {}
+    }
+    return { isMaster: isMaster, subPlaylistUrl: subPlaylistUrl, segments: segments };
+  }
+
+  async function resolveEpisodeSegments(epUrl, signal) {
+    if (!epUrl) return [];
+    try {
+      var resp = await fetch(epUrl, { signal: signal });
+      if (!resp.ok) return [];
+      var text = await resp.text();
+      var parsed = parseM3u8Text(text, resp.url || epUrl);
+      if (parsed.isMaster && parsed.subPlaylistUrl) {
+        var subResp = await fetch(parsed.subPlaylistUrl, { signal: signal });
+        if (!subResp.ok) return [];
+        var subText = await subResp.text();
+        var subParsed = parseM3u8Text(subText, subResp.url || parsed.subPlaylistUrl);
+        return subParsed.segments || [];
+      }
+      return parsed.segments || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function createCachedFragLoader(BaseLoader) {
+    return function CachedFragLoader(config) {
+      var self = this;
+      this._base = new BaseLoader(config);
+      this.stats = this._base.stats;
+      this.context = null;
+      this._aborted = false;
+
+      this.destroy = function () {
+        this._aborted = true;
+        if (this._base && typeof this._base.destroy === "function") {
+          this._base.destroy();
+        }
+      };
+
+      this.abort = function () {
+        this._aborted = true;
+        if (this._base && typeof this._base.abort === "function") {
+          this._base.abort();
+        }
+      };
+
+      this.getCacheAge = function () {
+        return (this._base && typeof this._base.getCacheAge === "function")
+          ? this._base.getCacheAge()
+          : null;
+      };
+
+      this.getResponseHeader = function (name) {
+        return (this._base && typeof this._base.getResponseHeader === "function")
+          ? this._base.getResponseHeader(name)
+          : null;
+      };
+
+      this.load = function (context, loadCfg, callbacks) {
+        self.context = context;
+        self._aborted = false;
+        var canUseCache =
+          context &&
+          context.url &&
+          context.responseType === "arraybuffer" &&
+          !context.rangeStart &&
+          !context.rangeEnd;
+
+        if (!canUseCache) {
+          self._base.load(context, loadCfg, callbacks);
+          return;
+        }
+
+        readCachedSegment(context.url).then(function (buf) {
+          if (self._aborted) return;
+          if (buf && buf.byteLength) {
+            var nowTs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+            var hitStats = self.stats || {};
+            hitStats.aborted = false;
+            hitStats.loaded = buf.byteLength;
+            hitStats.total = buf.byteLength;
+            hitStats.chunkCount = 1;
+            if (!hitStats.loading) hitStats.loading = { start: 0, first: 0, end: 0 };
+            hitStats.loading.start = nowTs;
+            hitStats.loading.first = nowTs;
+            hitStats.loading.end = nowTs + 1;
+            if (callbacks && typeof callbacks.onSuccess === "function") {
+              callbacks.onSuccess({ url: context.url, data: buf }, hitStats, context, null);
+            }
+            return;
+          }
+
+          var wrappedCallbacks = Object.assign({}, callbacks, {
+            onSuccess: function (response, stats, ctx, netDetails) {
+              if (self._aborted) return;
+              if (callbacks && typeof callbacks.onSuccess === "function") {
+                callbacks.onSuccess(response, stats, ctx, netDetails);
+              }
+              if (response && response.data && response.data.byteLength && state.currentStreamUrl) {
+                writeCachedSegment(context.url, response.data, state.currentStreamUrl);
+              }
+            }
+          });
+          self._base.load(context, loadCfg, wrappedCallbacks);
+        });
+      };
+    };
+  }
+
+  function stopBackgroundPrefetch() {
+    state.prefetchRunId += 1;
+    if (state.prefetchAbort) {
+      try { state.prefetchAbort.abort(); } catch (e) {}
+      state.prefetchAbort = null;
+    }
+    state.prefetchProgress = null;
+  }
+
+  function getAheadBufferedSec() {
+    var video = byId("videoEl");
+    if (!video || !video.buffered || !video.buffered.length) return 0;
+    var cur = Number(video.currentTime || 0);
+    var aheadSec = 0;
+    for (var i = 0; i < video.buffered.length; i++) {
+      if (cur >= video.buffered.start(i) - 1.5 && cur <= video.buffered.end(i) + 1.5) {
+        var diff = Math.round(video.buffered.end(i) - cur);
+        if (diff > aheadSec) aheadSec = diff;
+      }
+    }
+    return aheadSec;
+  }
+
+  async function startBackgroundEpisodePrefetch(curEpUrl, nextEpUrl) {
+    stopBackgroundPrefetch();
+    if (state.isCurrentLive || !curEpUrl) return;
+
+    var myRun = state.prefetchRunId;
+    var ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+    state.prefetchAbort = ac;
+    var signal = ac ? ac.signal : undefined;
+    var prog = {
+      curDone: 0,
+      curTotal: 0,
+      nextDone: 0,
+      nextTotal: 0,
+      hasNext: Boolean(nextEpUrl),
+      active: true,
+      capped: false
+    };
+    state.prefetchProgress = prog;
+
+    await pruneCachedEpisodes([curEpUrl, nextEpUrl].filter(Boolean));
+    if (myRun !== state.prefetchRunId) return;
+
+    var waitStart = Date.now();
+    while (myRun === state.prefetchRunId) {
+      var v = byId("videoEl");
+      if (!v) return;
+      if (getAheadBufferedSec() >= 20 || (Date.now() - waitStart >= 4000 && !v.paused)) {
+        break;
+      }
+      await new Promise(function (r) { setTimeout(r, 600); });
+    }
+    if (myRun !== state.prefetchRunId) return;
+
+    async function downloadSegmentQueue(segUrls, orderedIndices, groupUrl, onTick, concurrency) {
+      var total = segUrls.length;
+      if (!total) return true;
+      var cursor = 0;
+      var done = 0;
+      var consecutiveFails = 0;
+      var abortedOrFailed = false;
+      onTick(0, total);
+
+      async function worker() {
+        while (myRun === state.prefetchRunId && !abortedOrFailed) {
+          if (totalTrackedCacheBytes >= MAX_SEG_CACHE_BYTES) {
+            prog.capped = true;
+            abortedOrFailed = true;
+            break;
+          }
+          var vNow = byId("videoEl");
+          if (vNow && (vNow.seeking || (!vNow.ended && !vNow.paused && getAheadBufferedSec() < 15))) {
+            await new Promise(function (r) { setTimeout(r, 700); });
+            continue;
+          }
+          var pos = cursor;
+          if (pos >= orderedIndices.length) break;
+          cursor += 1;
+          var segUrl = segUrls[orderedIndices[pos]];
+          if (!segUrl) {
+            done += 1;
+            onTick(done, total);
+            continue;
+          }
+          if (await hasCachedSegment(segUrl)) {
+            consecutiveFails = 0;
+            done += 1;
+            onTick(done, total);
+            continue;
+          }
+          try {
+            var segResp = await fetch(segUrl, { mode: "cors", signal: signal });
+            if (myRun !== state.prefetchRunId) return;
+            if (!segResp.ok) {
+              consecutiveFails += 1;
+              if (consecutiveFails >= 4) {
+                abortedOrFailed = true;
+                break;
+              }
+              continue;
+            }
+            var buf = await segResp.arrayBuffer();
+            if (myRun !== state.prefetchRunId) return;
+            var okWrite = await writeCachedSegment(segUrl, buf, groupUrl);
+            consecutiveFails = 0;
+            done += 1;
+            onTick(done, total);
+            if (!okWrite && prog.capped) {
+              abortedOrFailed = true;
+              break;
+            }
+          } catch (err) {
+            if (myRun !== state.prefetchRunId) return;
+            consecutiveFails += 1;
+            if (consecutiveFails >= 4) {
+              abortedOrFailed = true;
+              break;
+            }
+          }
+        }
+      }
+
+      var workers = [];
+      var wCount = Math.max(1, Math.min(concurrency || 1, orderedIndices.length));
+      for (var w = 0; w < wCount; w++) {
+        workers.push(worker());
+      }
+      await Promise.all(workers);
+      return !abortedOrFailed && !prog.capped;
+    }
+
+    var conc = IS_MOBILE ? 1 : 2;
+    var curSegs = await resolveEpisodeSegments(curEpUrl, signal);
+    if (myRun !== state.prefetchRunId || !curSegs.length) {
+      prog.active = false;
+      updateBufferBadge();
+      return;
+    }
+
+    var vEl = byId("videoEl");
+    var ratio = (vEl && isFinite(vEl.duration) && vEl.duration > 0)
+      ? Math.max(0, Math.min(0.99, Number(vEl.currentTime || 0) / vEl.duration))
+      : 0;
+    var startIdx = Math.floor(ratio * curSegs.length);
+    var curOrder = [];
+    for (var i = startIdx; i < curSegs.length; i++) curOrder.push(i);
+    for (var j = 0; j < startIdx; j++) curOrder.push(j);
+
+    var phase1Ok = await downloadSegmentQueue(
+      curSegs,
+      curOrder,
+      curEpUrl,
+      function (d, t) {
+        prog.curDone = d;
+        prog.curTotal = t;
+        updateBufferBadge();
+      },
+      conc
+    );
+
+    if (myRun !== state.prefetchRunId || !phase1Ok || prog.capped || !nextEpUrl) {
+      prog.active = false;
+      updateBufferBadge();
+      return;
+    }
+
+    var nextSegs = await resolveEpisodeSegments(nextEpUrl, signal);
+    if (myRun !== state.prefetchRunId || !nextSegs.length) {
+      prog.active = false;
+      updateBufferBadge();
+      return;
+    }
+
+    var nextOrder = [];
+    for (var k = 0; k < nextSegs.length; k++) nextOrder.push(k);
+
+    await downloadSegmentQueue(
+      nextSegs,
+      nextOrder,
+      nextEpUrl,
+      function (d, t) {
+        prog.nextDone = d;
+        prog.nextTotal = t;
+        updateBufferBadge();
+      },
+      conc
+    );
+
+    if (myRun === state.prefetchRunId) {
+      prog.active = false;
+      updateBufferBadge();
     }
   }
 
@@ -3419,17 +3892,42 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       badge.title = "缓冲检测中...";
       return;
     }
-    var buf = video.buffered;
-    var cur = Number(video.currentTime || 0);
-    var aheadSec = 0;
-    if (buf && buf.length) {
-      for (var i = 0; i < buf.length; i++) {
-        if (cur >= buf.start(i) - 1.5 && cur <= buf.end(i) + 1.5) {
-          var diff = Math.round(buf.end(i) - cur);
-          if (diff > aheadSec) aheadSec = diff;
+    var aheadSec = getAheadBufferedSec();
+    var p = state.activeEngine === "hls" ? state.prefetchProgress : null;
+    if (p && p.curTotal > 0) {
+      var curPct = Math.min(100, Math.round((p.curDone / p.curTotal) * 100));
+      var nextPct = p.nextTotal > 0 ? Math.min(100, Math.round((p.nextDone / p.nextTotal) * 100)) : 0;
+      if (curPct >= 100) {
+        badge.className = "buffer-badge ready";
+        if (p.hasNext && nextPct >= 100) {
+          badge.innerHTML = '<span class="buffer-dot"></span>本集+下集 已缓存';
+          badge.title = "本集与下一集已全部缓存，任意拖动与自动连播零等待";
+        } else if (p.hasNext && p.nextTotal > 0) {
+          badge.innerHTML = '<span class="buffer-dot"></span>本集 100% · 下集 ' + nextPct + "%";
+          badge.title = "本集已 100% 缓存，正在后台缓存下一集（" + nextPct + "%）";
+        } else if (p.capped) {
+          badge.innerHTML = '<span class="buffer-dot"></span>本集 100%（已达上限）';
+          badge.title = "本集已全部缓存，已达当前设备存储上限";
+        } else {
+          badge.innerHTML = '<span class="buffer-dot"></span>本集已缓存 100%';
+          badge.title = "当前整集已全部缓存，全集任意快进秒开";
         }
+        return;
       }
+      var readyEnough = aheadSec >= 30 || curPct >= 50;
+      badge.className = readyEnough ? "buffer-badge ready" : "buffer-badge";
+      if (aheadSec > 0) {
+        badge.innerHTML = '<span class="buffer-dot"></span>+' + aheadSec + "s · 本集 " + curPct + "%";
+        badge.title = p.capped
+          ? ("当前进度前方已缓冲 " + aheadSec + " 秒；后台缓存达设备上限（本集 " + curPct + "%）")
+          : ("当前进度前方已缓冲 " + aheadSec + " 秒，正在后台全集缓存（本集 " + curPct + "%）");
+      } else {
+        badge.innerHTML = '<span class="buffer-dot"></span>缓存中 · 本集 ' + curPct + "%";
+        badge.title = "正在加载全集缓存（本集 " + curPct + "%）";
+      }
+      return;
     }
+
     if (aheadSec >= 30) {
       badge.className = "buffer-badge ready";
       badge.innerHTML = '<span class="buffer-dot"></span>+' + aheadSec + "s";
@@ -3517,6 +4015,7 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
   }
 
   function startNativePlayback(url, resumeAt, hintText) {
+    stopBackgroundPrefetch();
     var video = byId("videoEl");
     if (state.hlsInstance) {
       try { state.hlsInstance.destroy(); } catch (e) {}
@@ -3581,9 +4080,14 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
       return;
     }
 
+    var nextEpObj = (!isLive && state.currentVodItem && state.currentEpisodeIdx + 1 < state.currentEpisodes.length)
+      ? state.currentEpisodes[state.currentEpisodeIdx + 1]
+      : null;
+    var nextEpUrl = (nextEpObj && nextEpObj.url) || "";
+
     resetPlayerHelper(
       false,
-      "正在加载大缓存快进引擎（" + (IS_MOBILE ? "90~180秒" : "180~300秒") + " 内存预缓冲，区间内快进秒开）。"
+      "正在加载全集预缓存引擎（本集 100% + 下一集自动后台缓存，区间内快进秒开）。"
     );
     try {
       var HlsLib = await ensureHlsJs();
@@ -3603,9 +4107,10 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
             enableWorker: true,
             lowLatencyMode: false,
             startFragPrefetch: true,
-            maxBufferLength: IS_MOBILE ? 90 : 180,
-            maxMaxBufferLength: IS_MOBILE ? 180 : 300,
-            maxBufferSize: (IS_MOBILE ? 80 : 180) * 1000 * 1000,
+            fLoader: createCachedFragLoader(HlsLib.DefaultConfig.loader),
+            maxBufferLength: IS_MOBILE ? 90 : 240,
+            maxMaxBufferLength: IS_MOBILE ? 180 : 360,
+            maxBufferSize: (IS_MOBILE ? 80 : 240) * 1000 * 1000,
             backBufferLength: IS_MOBILE ? 45 : 90,
             maxBufferHole: 1.5,
             highBufferWatchdogPeriod: 1,
@@ -3634,6 +4139,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
         try { video.playbackRate = getSelectedRate(); } catch (e2) {}
         video.play().catch(function () {});
         resetPlayerHelper(false, "");
+        if (!isLive) {
+          startBackgroundEpisodePrefetch(url, nextEpUrl);
+        }
       });
       hls.on(HlsLib.Events.ERROR, function (_ev, data) {
         if (mySeq !== state.playSeq) return;
@@ -4224,7 +4732,9 @@ export function buildWebPlayerHtml(workerOrigin, token = "") {
     state.stallRecoverCount = 0;
     updateBufferBadge();
     updateSkipIntroVisibility();
-    scheduleNextEpisodePrewarm();
+    if (state.activeEngine === "native") {
+      scheduleNextEpisodePrewarm();
+    }
     var helper = byId("playerHelper");
     if (helper && !helper.classList.contains("warn")) {
       resetPlayerHelper(false, "");
