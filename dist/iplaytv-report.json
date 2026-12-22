@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-21T20:36:17Z",
+  "generated_at_utc": "2026-12-22T20:39:11Z",
   "epg_url": "https://epg.112114.xyz/pp.xml",
   "ipv6_mode": "ipv4_only",
   "probe_mode": "smart",
@@ -10,7 +10,7 @@
     "dropped_duplicate_url": 68,
     "dropped_unmatched": 2533,
     "dropped_ipv6_policy": 11,
-    "dropped_dead_probe": 84,
+    "dropped_dead_probe": 82,
     "kept_streams": 137,
     "unique_channels": 49,
     "reachable_streams": 113,
