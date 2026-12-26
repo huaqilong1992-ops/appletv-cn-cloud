@@ -8,9 +8,9 @@
     "format": "json",
     "top": true,
     "search": true,
-    "note": "实测可用 (824ms) · 直连去切片广告",
+    "note": "实测可用 (744ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 824
+    "latency_ms": 744
   },
   {
     "key": "api-wujinapi-me-bfa23a",
@@ -21,22 +21,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (951ms) · 直连去切片广告 · 含Netflix/儿童儿歌/欧美动漫",
+    "note": "实测可用 (768ms) · 直连去切片广告 · 含Netflix/儿童儿歌/欧美动漫",
     "m3u8_verified": true,
-    "latency_ms": 951
-  },
-  {
-    "key": "m3u8-apiyhzy-com-5c413d",
-    "id": "5c413d55-f2ca-4d49-854c-2be705a3d2ab",
-    "title": "樱花资源",
-    "name": "樱花资源",
-    "api": "https://m3u8.apiyhzy.com/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (1073ms) · 直连去切片广告",
-    "m3u8_verified": true,
-    "latency_ms": 1073
+    "latency_ms": 768
   },
   {
     "key": "caiji-moduapi-cc-b79906",
@@ -47,9 +34,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1335ms) · 直连去切片广告 · 含中英动画/海外剧",
+    "note": "实测可用 (797ms) · 直连去切片广告 · 含中英动画/海外剧",
     "m3u8_verified": true,
-    "latency_ms": 1335
+    "latency_ms": 797
   },
   {
     "key": "www-mdzyapi-com-5ffb6e",
@@ -60,9 +47,22 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1653ms) · 直连去切片广告",
+    "note": "实测可用 (895ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 1653
+    "latency_ms": 895
+  },
+  {
+    "key": "m3u8-apiyhzy-com-5c413d",
+    "id": "5c413d55-f2ca-4d49-854c-2be705a3d2ab",
+    "title": "樱花资源",
+    "name": "樱花资源",
+    "api": "https://m3u8.apiyhzy.com/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (1240ms) · 直连去切片广告",
+    "m3u8_verified": true,
+    "latency_ms": 1240
   },
   {
     "key": "api-ffzyapi-com-cceade",
@@ -73,9 +73,22 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (4115ms) · 直连去切片广告 · 含中英动画/海外剧",
+    "note": "实测可用 (4187ms) · 直连去切片广告 · 含中英动画/海外剧",
     "m3u8_verified": false,
-    "latency_ms": 4115
+    "latency_ms": 4187
+  },
+  {
+    "key": "cj-rycjapi-com-696d3e",
+    "id": "696d3e15-21a8-483a-893b-18ba4c0bc045",
+    "title": "如意资源",
+    "name": "如意资源",
+    "api": "https://cj.rycjapi.com/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (4515ms) · 直连去切片广告",
+    "m3u8_verified": false,
+    "latency_ms": 4515
   },
   {
     "key": "api-wujinapi-com-61ed1b",
@@ -86,22 +99,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (880ms) · 直连去切片广告",
+    "note": "实测可用 (647ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 880
-  },
-  {
-    "key": "xsd-sdzyapi-com-2d82b4",
-    "id": "2d82b497-2c26-4733-8a7f-ad1146ea2701",
-    "title": "闪电资源",
-    "name": "闪电资源",
-    "api": "https://xsd.sdzyapi.com/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (941ms) · 直连去切片广告",
-    "m3u8_verified": true,
-    "latency_ms": 941
+    "latency_ms": 647
   },
   {
     "key": "sdzyapi-com-1332a8",
@@ -112,35 +112,22 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (989ms) · 直连去切片广告",
+    "note": "实测可用 (657ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 989
+    "latency_ms": 657
   },
   {
-    "key": "suoniapi-com-3c3400",
-    "id": "3c340030-770c-4794-8e9c-97814f81e9dd",
-    "title": "索尼资源",
-    "name": "索尼资源",
-    "api": "https://suoniapi.com/api.php/provide/vod",
+    "key": "xsd-sdzyapi-com-2d82b4",
+    "id": "2d82b497-2c26-4733-8a7f-ad1146ea2701",
+    "title": "闪电资源",
+    "name": "闪电资源",
+    "api": "https://xsd.sdzyapi.com/api.php/provide/vod",
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1053ms) · 直连去切片广告",
+    "note": "实测可用 (738ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 1053
-  },
-  {
-    "key": "caiji-kuaichezy-org-51320f",
-    "id": "51320fd4-570a-4bb1-8bec-e8da7b892118",
-    "title": "快车资源",
-    "name": "快车资源",
-    "api": "https://caiji.kuaichezy.org/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (1086ms) · 直连去切片广告",
-    "m3u8_verified": true,
-    "latency_ms": 1086
+    "latency_ms": 738
   },
   {
     "key": "zuidazy-me-7d6472",
@@ -151,8 +138,21 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1116ms) · 直连去切片广告",
+    "note": "实测可用 (765ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 1116
+    "latency_ms": 765
+  },
+  {
+    "key": "api-zuidapi-com-2d1656",
+    "id": "2d16563d-c730-4041-8ec3-e0183762abaa",
+    "title": "最大资源",
+    "name": "最大资源",
+    "api": "https://api.zuidapi.com/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (1012ms) · 直连去切片广告",
+    "m3u8_verified": true,
+    "latency_ms": 1012
   }
 ]
