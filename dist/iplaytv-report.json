@@ -1,30 +1,25 @@
 {
-  "generated_at_utc": "2026-12-26T20:29:09Z",
+  "generated_at_utc": "2026-12-27T20:29:56Z",
   "epg_url": "https://epg.112114.xyz/pp.xml",
   "ipv6_mode": "ipv4_only",
   "probe_mode": "smart",
-  "source_errors": [
-    {
-      "url": "https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u",
-      "error": "HTTP Error 503: Backend.max_conn reached"
-    }
-  ],
+  "source_errors": [],
   "stats": {
-    "total_parsed": 1471,
-    "dropped_blocklist": 28,
-    "dropped_duplicate_url": 32,
-    "dropped_unmatched": 1154,
-    "dropped_ipv6_policy": 0,
-    "dropped_dead_probe": 62,
-    "kept_streams": 131,
+    "total_parsed": 3090,
+    "dropped_blocklist": 36,
+    "dropped_duplicate_url": 68,
+    "dropped_unmatched": 2533,
+    "dropped_ipv6_policy": 11,
+    "dropped_dead_probe": 65,
+    "kept_streams": 137,
     "unique_channels": 49,
-    "reachable_streams": 22,
-    "fallback_unverified_streams": 109,
+    "reachable_streams": 112,
+    "fallback_unverified_streams": 25,
     "groups": {
-      "央视": 47,
+      "央视": 50,
       "卫视": 42,
       "港澳台": 24,
-      "少儿动画": 11,
+      "少儿动画": 14,
       "纪录片": 7
     }
   }
