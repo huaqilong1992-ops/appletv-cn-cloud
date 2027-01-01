@@ -8,35 +8,9 @@
     "format": "json",
     "top": true,
     "search": true,
-    "note": "实测可用 (917ms) · 直连去切片广告",
+    "note": "实测可用 (1040ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 917
-  },
-  {
-    "key": "www-mdzyapi-com-5ffb6e",
-    "id": "5ffb6e9a-093b-453f-8e7a-7f98525bcd17",
-    "title": "魔都资源",
-    "name": "魔都资源",
-    "api": "https://www.mdzyapi.com/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (1316ms) · 直连去切片广告",
-    "m3u8_verified": true,
-    "latency_ms": 1316
-  },
-  {
-    "key": "m3u8-apiyhzy-com-5c413d",
-    "id": "5c413d55-f2ca-4d49-854c-2be705a3d2ab",
-    "title": "樱花资源",
-    "name": "樱花资源",
-    "api": "https://m3u8.apiyhzy.com/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (1446ms) · 直连去切片广告",
-    "m3u8_verified": true,
-    "latency_ms": 1446
+    "latency_ms": 1040
   },
   {
     "key": "caiji-moduapi-cc-b79906",
@@ -47,9 +21,35 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1890ms) · 直连去切片广告 · 含中英动画/海外剧",
+    "note": "实测可用 (1105ms) · 直连去切片广告 · 含中英动画/海外剧",
     "m3u8_verified": true,
-    "latency_ms": 1890
+    "latency_ms": 1105
+  },
+  {
+    "key": "m3u8-apiyhzy-com-5c413d",
+    "id": "5c413d55-f2ca-4d49-854c-2be705a3d2ab",
+    "title": "樱花资源",
+    "name": "樱花资源",
+    "api": "https://m3u8.apiyhzy.com/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (1144ms) · 直连去切片广告",
+    "m3u8_verified": true,
+    "latency_ms": 1144
+  },
+  {
+    "key": "www-mdzyapi-com-5ffb6e",
+    "id": "5ffb6e9a-093b-453f-8e7a-7f98525bcd17",
+    "title": "魔都资源",
+    "name": "魔都资源",
+    "api": "https://www.mdzyapi.com/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (1310ms) · 直连去切片广告",
+    "m3u8_verified": true,
+    "latency_ms": 1310
   },
   {
     "key": "cj-rycjapi-com-696d3e",
@@ -60,9 +60,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (6096ms) · 直连去切片广告",
+    "note": "实测可用 (4307ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 6096
+    "latency_ms": 4307
   },
   {
     "key": "api-wujinapi-me-bfa23a",
@@ -73,9 +73,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (924ms) · 直连去切片广告 · 含Netflix/儿童儿歌/欧美动漫",
+    "note": "实测可用 (958ms) · 直连去切片广告 · 含Netflix/儿童儿歌/欧美动漫",
     "m3u8_verified": false,
-    "latency_ms": 924
+    "latency_ms": 958
   },
   {
     "key": "api-ffzyapi-com-cceade",
@@ -86,9 +86,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (4398ms) · 直连去切片广告 · 含中英动画/海外剧",
+    "note": "实测可用 (4041ms) · 直连去切片广告 · 含中英动画/海外剧",
     "m3u8_verified": false,
-    "latency_ms": 4398
+    "latency_ms": 4041
   },
   {
     "key": "360zyzz-com-84e8ae",
@@ -99,9 +99,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1479ms) · 直连去切片广告",
+    "note": "实测可用 (1534ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 1479
+    "latency_ms": 1534
   },
   {
     "key": "jyzyapi-com-ffb127",
@@ -112,9 +112,9 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (1571ms) · 直连去切片广告",
+    "note": "实测可用 (1871ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 1571
+    "latency_ms": 1871
   },
   {
     "key": "www-hongniuzy2-com-790172",
@@ -125,9 +125,22 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (2432ms) · 直连去切片广告",
+    "note": "实测可用 (2284ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 2432
+    "latency_ms": 2284
+  },
+  {
+    "key": "api-maoyanapi-top-d6abf0",
+    "id": "d6abf09e-fcd4-4c6d-8e64-4f0987edbb28",
+    "title": "猫眼资源",
+    "name": "猫眼资源",
+    "api": "https://api.maoyanapi.top/api.php/provide/vod",
+    "format": "json",
+    "top": false,
+    "search": true,
+    "note": "实测可用 (2626ms) · 直连去切片广告",
+    "m3u8_verified": true,
+    "latency_ms": 2626
   },
   {
     "key": "caiji-maotaizy-cc-361de0",
@@ -138,21 +151,8 @@
     "format": "json",
     "top": false,
     "search": true,
-    "note": "实测可用 (3375ms) · 直连去切片广告",
+    "note": "实测可用 (3239ms) · 直连去切片广告",
     "m3u8_verified": true,
-    "latency_ms": 3375
-  },
-  {
-    "key": "iqiyizyapi-com-b36cb2",
-    "id": "b36cb234-dc3d-4a3e-8970-ee4e384ab1bc",
-    "title": "爱奇艺",
-    "name": "爱奇艺",
-    "api": "https://iqiyizyapi.com/api.php/provide/vod",
-    "format": "json",
-    "top": false,
-    "search": true,
-    "note": "实测可用 (14197ms) · 直连去切片广告",
-    "m3u8_verified": true,
-    "latency_ms": 14197
+    "latency_ms": 3239
   }
 ]
